@@ -1,3 +1,5 @@
+import java.util.Properties
+
 val ktlintCli = configurations.create("ktlintCli")
 plugins {
     alias(libs.plugins.android.application)
@@ -5,6 +7,20 @@ plugins {
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
 }
+
+// local.properties nunca se sube a git (ver .gitignore): es el lugar para que
+// cada quien apunte su build a OTRO backend sin tocar codigo ni commitear nada
+// -- util porque la URL del tunel de Cloudflare (release) cambia cada vez que
+// alguien lo reinicia, y en debug a veces se quiere probar contra el backend
+// de otra persona en vez de localhost. Agregar a tu local.properties:
+//   backend.debug.url=http://10.0.2.2:8000/
+//   backend.release.url=https://tu-tunel-actual.trycloudflare.com/
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+
+fun backendUrl(buildType: String, default: String): String =
+    localProperties.getProperty("backend.$buildType.url") ?: default
 
 android {
     namespace = "mx.tec.sonrisas.asistencia"
@@ -20,19 +36,26 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // 10.0.2.2 es el alias oficial del emulador de Android para el
-        // localhost de la maquina host (ver HttpClientProvider.kt: ahi se fija
-        // la red activa explicitamente para que este alias funcione de forma
-        // confiable incluso en emuladores con varias redes simuladas a la vez).
-        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
     }
 
     buildTypes {
+        debug {
+            // 10.0.2.2 es el alias oficial del emulador de Android para el
+            // localhost de la maquina host.
+            buildConfigField("String", "BASE_URL", "\"${backendUrl("debug", "http://10.0.2.2:8000/")}\"")
+        }
         release {
             optimization {
                 enable = false
             }
+            // Placeholder: cambialo con backend.release.url en tu local.properties
+            // en lo que el tunel de Cloudflare queda fijo (ver issue #26).
+            buildConfigField(
+                "String",
+                "BASE_URL",
+                "\"${backendUrl("release", "https://copying-suspended-symphony-genesis.trycloudflare.com/")}\"",
+            )
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
