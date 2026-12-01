@@ -29,6 +29,7 @@ object AuthRepository {
     suspend fun logout() = withContext(Dispatchers.IO) {
         runCatching { api.logout() }
         TokenStore.clear()
+        TokenStore.consumeSessionExpired()
         UserPreferencesRepository.clear()
     }
 

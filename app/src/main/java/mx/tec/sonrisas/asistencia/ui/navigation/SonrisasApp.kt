@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,7 +37,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.local.TokenStore
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBottomBar
+import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceConfirmationScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.MyAttendanceScreen
@@ -67,6 +70,18 @@ fun SonrisasApp(
 ) {
     // los siguientes comandos son para navegacion continua y actualizacion del Scaffold a tiempo real no fake yo no lo descargo porque ya lo tengo
     val backStackEntry by navController.currentBackStackEntryAsState()
+
+    val sessionExpired by TokenStore.sessionExpired.collectAsState()
+    val showSessionExpiredToast = rememberSonrisasToast("Tu sesión expiró, inicia sesión de nuevo")
+    LaunchedEffect(sessionExpired) {
+        if (sessionExpired) {
+            navController.navigate(SonrisasRoutes.ACCESS_GRAPH) {
+                popUpTo(SonrisasRoutes.MAIN_GRAPH) { inclusive = true }
+            }
+            showSessionExpiredToast()
+            TokenStore.consumeSessionExpired()
+        }
+    }
 
     // corroboracion de rol para su pantalla
     val tabs = role.tabs
