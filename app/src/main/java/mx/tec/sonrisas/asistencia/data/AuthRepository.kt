@@ -14,9 +14,6 @@ import mx.tec.sonrisas.asistencia.ui.navigation.UserRole
 import retrofit2.HttpException
 
 class AuthException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
-// Orquesta login/logout: llama al backend (Retrofit), guarda el token cifrado
-// (TokenStore) y cachea el perfil no sensible (UserPreferencesRepository).
 object AuthRepository {
     private val api get() = RetrofitClient.api
 
@@ -29,21 +26,19 @@ object AuthRepository {
             roleFrom(role.description)
         }
     }
-
-    suspend fun logout() {
+    suspend fun logout() = withContext(Dispatchers.IO) {
+        runCatching { api.logout() }
         TokenStore.clear()
         UserPreferencesRepository.clear()
     }
 
     fun hasSession(): Boolean = TokenStore.hasSession()
-
-    // Rol cacheado para saltar el login en un arranque en frio con sesion valida.
     fun cachedRole(): UserRole? = TokenStore.getRoleDescription()?.let(::roleFrom)
 
     private fun roleFrom(roleDescription: String): UserRole = when (roleDescription.trim().lowercase()) {
         "director" -> UserRole.Direccion
         "encargado" -> UserRole.Responsable
-        else -> UserRole.Empleado // "staff" y cualquier valor no reconocido caen aqui
+        else -> UserRole.Empleado
     }
 
     // Retrofit lanza HttpException en respuestas no exitosas (4xx/5xx) sin leer

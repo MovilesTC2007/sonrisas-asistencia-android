@@ -18,4 +18,9 @@ interface SonrisasApiService {
         @Path("roleId") roleId: String,
         @Header("Authorization") bearerToken: String,
     ): RoleResponseDto
+
+    // AuthInterceptor agrega el Authorization header; el backend hace blacklist
+    // del token (204 No Content).
+    @POST("auth/logout")
+    suspend fun logout()
 }

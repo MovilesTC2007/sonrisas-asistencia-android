@@ -18,7 +18,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // --------- ROLES --------------
+        //  UserRole.Empleado, UserRole.Responsable, UserRole.Direccion
         // Sesion ya guardada (TokenStore via AuthRepository) -> saltar login.
+
         val hasSession = AuthRepository.hasSession()
         val initialRole = AuthRepository.cachedRole() ?: UserRole.Empleado
 

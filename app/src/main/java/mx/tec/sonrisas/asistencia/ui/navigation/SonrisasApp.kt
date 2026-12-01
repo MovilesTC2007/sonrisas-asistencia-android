@@ -53,13 +53,6 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffScreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
 
-// MAIN CONTAINER
-// IDEA BASE:
-// primero Scaffold para los margenes de la app con huecos para las tarjetas y contenidos
-// Parte central es el navhost donde se llaman las pantallas explicitamente pues
-// //despues por final es la navbar aqui se dibuja directo para no llamarlo por pantalla realmente
-// El funcionamiento de este codigo es para el manejo de rutas entre cada pantalla
-
 private const val NAV_ANIM_MS = 300 // screens Transition
 private const val FADE_MS = 220 // mismo movimiento de transicion
 
@@ -69,9 +62,7 @@ fun SonrisasApp(
     modifier: Modifier = Modifier,
     startAtLogin: Boolean = true,
     navController: NavHostController = rememberNavController(),
-    // le avisa al llamador (MainActivity) el rol que vino del login real, para
-    // que las pestañas se dibujen con el rol correcto en vez del valor con el
-    // que arrancó la app.
+    // Indica al llamador (MainActivity) que el rol vino del login
     onRoleResolved: (UserRole) -> Unit = {},
 ) {
     // los siguientes comandos son para navegacion continua y actualizacion del Scaffold a tiempo real no fake yo no lo descargo porque ya lo tengo
@@ -114,7 +105,6 @@ fun SonrisasApp(
             }
         },
     ) { innerPadding ->
-        // para no consumir espacio extra tomamos el innerPadding para que se sopreponga sin consumirlo
 
         SonrisasNavHost(
             navController = navController,
@@ -128,7 +118,7 @@ fun SonrisasApp(
     }
 }
 
-// MAPA DE RUTAS: este es el good para cambiar cuando agreguemos las nuevas pantallas faltantes
+// MAPA DE RUTAS: Cambiar cuando agreguemos las nuevas pantallas faltantes
 @Composable
 private fun SonrisasNavHost(
     navController: NavHostController,
@@ -196,7 +186,7 @@ private fun NavGraphBuilder.accessGraph(
                     entry.ifResumed {
                         navController.enterMainGraph()
                     }
-                }, // considerar para el permiso de uso de Ubicacion, ahorita elimino el mensaje xd
+                },
             )
         }
     }
@@ -337,9 +327,9 @@ private fun EmployeeRequestsDestination() {
     )
 }
 
-// SECCION DE MANEJO DE PESTAÑAS good
+// SECCION DE MANEJO DE PESTAÑAS
 // OBTENIDO DE: https://developer.android.com/guide/navigation/backstack/multi-back-stacks?hl=es-419
-// LA IDEA ES QUE el botón "atrás" desde cualquier pestaña regresa a Inicio y desde Inicio sale de la app.
+// El botón "atrás" desde cualquier pestaña regresa a Inicio y desde Inicio sale de la app.
 internal fun NavHostController.navigateToTab(tab: SonrisasTab) {
     navigate(tab.route) {
         popUpTo(SonrisasTab.Inicio.route) { saveState = true }

@@ -11,10 +11,8 @@ import kotlinx.coroutines.flow.map
 
 private val Context.userDataStore by preferencesDataStore(name = "user_profile")
 
-// Perfil del colaborador tal como lo entrega /auth/login o /users/me.
-// No es informacion sensible (el backend ya la da a cualquiera con un token
-// valido), asi que basta DataStore sin cifrar: solo es una cache para no
-// repetir la llamada de red en cada pantalla.
+// Perfil del colaborador, no información sensible,  se utiliza Data Store no cifrado
+// como cache para no repetir la llamada de red en cada pantalla.
 data class CachedUser(
     val userId: String,
     val daycareId: String,

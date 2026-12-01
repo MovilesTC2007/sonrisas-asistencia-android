@@ -42,7 +42,6 @@ object TokenStore {
 
     fun hasSession(): Boolean = getAccessToken() != null
 
-    // Logout explicito o 401 del backend (ver AuthInterceptor).
     fun clear() {
         prefs.edit().clear().apply()
     }
