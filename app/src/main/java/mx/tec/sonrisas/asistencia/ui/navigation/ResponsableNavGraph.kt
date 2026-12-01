@@ -74,7 +74,8 @@ private val TodayEntries = listOf(
 
 // Pestaña Perfil del rol Empleado.
 @Composable
-internal fun EmployeeProfileDestination() {
+internal fun EmployeeProfileDestination(navController: NavHostController) {
+    val scope = rememberCoroutineScope()
     UserProfileScreen(
         fullName = "Fernando Anckerman Ramírez",
         roleSummary = MockData.SHIFT_ROLE,
@@ -84,6 +85,12 @@ internal fun EmployeeProfileDestination() {
             AccountDetail(label = "Horario", value = MockData.SHIFT_SCHEDULE),
         ),
         locationUsageText = "Solo al registrar",
+        onLogoutClick = {
+            scope.launch {
+                AuthRepository.logout()
+                navController.signOut()
+            }
+        },
     )
 }
 

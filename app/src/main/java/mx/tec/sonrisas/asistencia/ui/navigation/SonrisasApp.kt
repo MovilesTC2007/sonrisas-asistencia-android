@@ -273,7 +273,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
             composable(SonrisasTab.Perfil.route) {
                 when (role) {
                     UserRole.Responsable -> ManagerProfileDestination(navController)
-                    else -> EmployeeProfileDestination()
+                    else -> EmployeeProfileDestination(navController)
                 }
             }
         }
