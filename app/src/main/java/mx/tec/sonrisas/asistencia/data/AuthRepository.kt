@@ -1,6 +1,8 @@
 package mx.tec.sonrisas.asistencia.data
 
 import com.google.gson.Gson
+import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mx.tec.sonrisas.asistencia.data.local.CachedUser
@@ -44,12 +46,19 @@ object AuthRepository {
 
     // Retrofit lanza HttpException en respuestas no exitosas (4xx/5xx) sin leer
     // el cuerpo del error; aqui se extrae el "detail" que manda el backend.
+    // IOException/SocketTimeoutException tambien se traducen a un mensaje en
+    // español: sin esto la UI mostraba el texto crudo de la excepcion de Java/OkHttp
+    // (ej. "failed to connect to /10.0.2.2 (port 8000) ... after 10000ms").
     internal suspend fun <T> apiCall(call: suspend () -> T): T = try {
         call()
     } catch (e: HttpException) {
         val raw = e.response()?.errorBody()?.string()
         val detail = raw?.let { runCatching { Gson().fromJson(it, ErrorResponseDto::class.java).detail }.getOrNull() }
         throw AuthException(detail ?: "Error del servidor (${e.code()})", cause = e)
+    } catch (e: SocketTimeoutException) {
+        throw AuthException("La solicitud tardó demasiado", cause = e)
+    } catch (e: IOException) {
+        throw AuthException("Sin conexión", cause = e)
     }
 
     private fun UserDto.toCachedUser() = CachedUser(
