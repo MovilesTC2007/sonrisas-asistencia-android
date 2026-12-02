@@ -127,6 +127,17 @@ data class ManagerHomeData(
     val staffingAlert: ManagerHomeStaffingAlert?,
 )
 
+// status: "Attended" | "Late" | "Absent" | "Left Early" (igual que AttendanceApiStatus) o
+// null si todavia no hay registro de hoy. La pantalla traduce esto a AttendanceStatus.
+data class IncidenceCandidateRecord(
+    val userId: String,
+    val name: String,
+    val detail: String,
+    val assignedTime: String,
+    val arrivalTime: String?,
+    val status: String?,
+)
+
 data class DaycareAreaRecord(
     val id: String,
     val name: String,
@@ -352,6 +363,31 @@ object StaffRepository {
                 },
                 staffingAlert = alert,
             )
+        }
+    }
+
+    // Candidatos para "Registrar incidencia": todo el personal con turno hoy, con su
+    // estado de asistencia actual. La pantalla decide como agruparlos (sin registro,
+    // con retardo, al corriente).
+    suspend fun getIncidenceCandidates(): Result<List<IncidenceCandidateRecord>> = withContext(Dispatchers.IO) {
+        request {
+            val user = AuthRepository.apiCall { api.getCurrentUser() }
+            require(user.daycareId.isNotBlank()) { "La sesión no tiene una estancia asociada." }
+
+            val today = LocalDate.now(ZoneId.of("America/Monterrey"))
+            AuthRepository.apiCall { api.getDaycareDashboard(user.daycareId, today.toString()) }
+                .filter { !it.userId.isNullOrBlank() }
+                .map { row ->
+                    IncidenceCandidateRecord(
+                        userId = requireNotNull(row.userId),
+                        name = "${row.userName.orEmpty()} ${row.userLastname.orEmpty()}".trim(),
+                        detail = row.areaName,
+                        assignedTime = row.entryHour?.toClockTime() ?: "8:00",
+                        arrivalTime = row.checkIn?.toClockTime(),
+                        status = row.attendanceStatus,
+                    )
+                }
+                .sortedBy { it.name }
         }
     }
 
@@ -711,6 +747,30 @@ object StaffRepository {
         }
     }
 
+    // Registra una incidencia (falta, retardo o incidente de salud/conducta) como nota de
+    // historial, sin tocar el registro de asistencia del dia (eso lo hace correctAttendance).
+    suspend fun registerIncidence(
+        userId: String,
+        typeLabel: String,
+        category: String?,
+        reason: String,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        request {
+            require(reason.isNotBlank()) { "Describe la incidencia." }
+            AuthRepository.apiCall {
+                api.createPersonnelHistory(
+                    PersonnelHistoryRequestDto(
+                        userId = userId,
+                        action = listOfNotNull(typeLabel, category).joinToString(" · "),
+                        actionDate = LocalDate.now().toString(),
+                        notes = reason,
+                    ),
+                )
+            }
+            Unit
+        }
+    }
+
     suspend fun deactivateStaff(userId: String, reason: String, lastDay: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             request {
@@ -745,6 +805,9 @@ object StaffRepository {
                 Unit
             }
         }
+
+    // "2026-12-02T13:55:00+00:00" / "08:00:00" -> "13:55" / "08:00".
+    private fun String.toClockTime(): String = substringAfter('T', this).take(5)
 
     private suspend fun loadPersonnel(daycareId: String): List<StaffRecord> {
         val ids = AuthRepository.apiCall { api.getDaycarePersonnel(daycareId) }

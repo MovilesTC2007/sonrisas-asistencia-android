@@ -38,7 +38,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 // Arriba van quienes aún no se registran hoy y los retardos; abajo el resto, para otra incidencia.
 
 data class IncidenceCandidate(
-    val id: Int,
+    val id: String,
     val name: String,
     val detail: String,
     val assignedTime: String,
@@ -51,7 +51,7 @@ fun IncidenceStaffListScreen(
     candidates: List<IncidenceCandidate>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onPersonClick: (Int) -> Unit = {},
+    onPersonClick: (String) -> Unit = {},
 ) {
     val absent = candidates.filter { it.status == AttendanceStatus.Absent }
     val delayed = candidates.filter {
@@ -88,7 +88,7 @@ fun IncidenceStaffListScreen(
 private fun CandidateSection(
     title: String,
     people: List<IncidenceCandidate>,
-    onPersonClick: (Int) -> Unit,
+    onPersonClick: (String) -> Unit,
 ) {
     if (people.isEmpty()) return
     Spacer(Modifier.height(Spacing.xl))
@@ -164,9 +164,9 @@ private fun IncidenceStaffListScreenPreview() {
     SonrisasAsistenciasTheme {
         IncidenceStaffListScreen(
             candidates = listOf(
-                IncidenceCandidate(1, "Sofía Ramírez Cruz", "Maestra · Maternales", "8:00", AttendanceStatus.Absent),
+                IncidenceCandidate("1", "Sofía Ramírez Cruz", "Maestra · Maternales", "8:00", AttendanceStatus.Absent),
                 IncidenceCandidate(
-                    2,
+                    "2",
                     "Rosa Pérez García",
                     "Auxiliar · Lactantes",
                     "8:00",
@@ -174,7 +174,7 @@ private fun IncidenceStaffListScreenPreview() {
                     "8:22",
                 ),
                 IncidenceCandidate(
-                    3,
+                    "3",
                     "Ana Martínez López",
                     "Maestra · Lactantes",
                     "8:00",

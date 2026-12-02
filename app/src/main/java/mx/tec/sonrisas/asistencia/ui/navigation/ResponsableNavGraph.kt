@@ -70,7 +70,7 @@ internal object ManagementRoutes {
     const val REQUEST_REVIEW = "responsable/solicitudes/{requestId}"
     const val LOCATION_REVIEW = "responsable/ubicacion-revision"
 
-    fun registerIncidence(personId: Int) = "responsable/incidencias/$personId"
+    fun registerIncidence(personId: String) = "responsable/incidencias/${Uri.encode(personId)}"
 
     fun correctRecord(staffId: String) = "responsable/corregir-registro/${Uri.encode(staffId)}"
     fun assignShift(staffId: String) = "responsable/asignar-turno/${Uri.encode(staffId)}"

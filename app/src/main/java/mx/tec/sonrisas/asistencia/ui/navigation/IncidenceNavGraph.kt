@@ -4,27 +4,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import kotlinx.coroutines.launch
+import mx.tec.sonrisas.asistencia.data.IncidenceCandidateRecord
+import mx.tec.sonrisas.asistencia.data.StaffRepository
 import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
+import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.IncidenceCandidate
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.IncidenceStaffListScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.IncidenceType
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RegisterIncidenceScreen
 
 // Registrar incidencia: primero se elige a la persona y después se captura la incidencia.
+// Candidatos y guardado usan datos reales de StaffRepository (turno de hoy / historial de personal).
 
 private val IncidentCategories = listOf("Accidente", "Salud", "Conducta", "Otro")
 
 internal fun NavGraphBuilder.incidenceRoutes(navController: NavHostController) {
     pushComposable(ManagementRoutes.INCIDENCE_LIST) { entry ->
-        IncidenceStaffListScreen(
-            candidates = MockData.incidenceCandidates,
+        IncidenceStaffListDestination(
             onBack = { entry.ifResumed { navController.popBackStack() } },
             onPersonClick = { id ->
                 entry.ifResumed { navController.navigate(ManagementRoutes.registerIncidence(id)) }
@@ -34,17 +40,14 @@ internal fun NavGraphBuilder.incidenceRoutes(navController: NavHostController) {
 
     pushComposable(
         route = ManagementRoutes.REGISTER_INCIDENCE,
-        arguments = listOf(navArgument(ManagementRoutes.PERSON_ID_ARG) { type = NavType.IntType }),
+        arguments = listOf(navArgument(ManagementRoutes.PERSON_ID_ARG) { type = NavType.StringType }),
     ) { entry ->
-        val candidate = entry.arguments
-            ?.getInt(ManagementRoutes.PERSON_ID_ARG)
-            ?.let { MockData.incidenceCandidate(it) }
-
-        if (candidate == null) {
+        val personId = entry.arguments?.getString(ManagementRoutes.PERSON_ID_ARG)
+        if (personId == null) {
             LaunchedEffect(Unit) { navController.popBackStack() }
         } else {
             RegisterIncidenceDestination(
-                candidate = candidate,
+                userId = personId,
                 onBack = { entry.ifResumed { navController.popBackStack() } },
             )
         }
@@ -52,28 +55,98 @@ internal fun NavGraphBuilder.incidenceRoutes(navController: NavHostController) {
 }
 
 @Composable
+private fun IncidenceStaffListDestination(onBack: () -> Unit, onPersonClick: (String) -> Unit) {
+    var candidates by remember { mutableStateOf<List<IncidenceCandidate>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        StaffRepository.getIncidenceCandidates()
+            .onSuccess { records -> candidates = records.map { it.toCandidate() } }
+    }
+
+    IncidenceStaffListScreen(
+        candidates = candidates,
+        onBack = onBack,
+        onPersonClick = onPersonClick,
+    )
+}
+
+private fun IncidenceCandidateRecord.toCandidate() = IncidenceCandidate(
+    id = userId,
+    name = name,
+    detail = detail,
+    assignedTime = assignedTime,
+    status = when (status?.trim()?.lowercase()) {
+        "late" -> AttendanceStatus.MinorDelay
+        "absent", null -> AttendanceStatus.Absent
+        else -> AttendanceStatus.OnTime
+    },
+    arrivalTime = arrivalTime,
+)
+
+@Composable
 private fun RegisterIncidenceDestination(
-    candidate: IncidenceCandidate,
+    userId: String,
     onBack: () -> Unit,
 ) {
-    var type by rememberSaveable { mutableStateOf(initialType(candidate.status)) }
-    var arrival by rememberSaveable { mutableStateOf(candidate.arrivalTime ?: candidate.assignedTime) }
-    var reason by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val showSaved = rememberSonrisasToast("Incidencia registrada")
+    val showLoadError = rememberSonrisasToast("No se pudo cargar a la persona")
+    val showSaveError = rememberSonrisasToast("No se pudo registrar la incidencia")
+    var candidate by remember(userId) { mutableStateOf<IncidenceCandidateRecord?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
 
+    var type by rememberSaveable(userId) { mutableStateOf(IncidenceType.Incident) }
+    var arrival by rememberSaveable(userId) { mutableStateOf("") }
+    var reason by rememberSaveable(userId) { mutableStateOf("") }
+    var category by rememberSaveable(userId) { mutableStateOf<String?>(null) }
+    var showTimePicker by rememberSaveable(userId) { mutableStateOf(false) }
+
+    LaunchedEffect(userId) {
+        StaffRepository.getIncidenceCandidates()
+            .onSuccess { records ->
+                val found = records.firstOrNull { it.userId == userId }
+                candidate = found
+                if (found != null) {
+                    type = initialType(found.status)
+                    arrival = found.arrivalTime ?: found.assignedTime
+                }
+            }
+            .onFailure { showLoadError() }
+    }
+
+    val loadedCandidate = candidate
     RegisterIncidenceScreen(
-        personName = candidate.name,
-        personDetail = "${candidate.detail} · hoy",
+        personName = loadedCandidate?.name.orEmpty(),
+        personDetail = loadedCandidate?.let { "${it.detail} · hoy" }.orEmpty(),
         selectedType = type,
         onTypeSelected = { type = it },
-        assignedTime = candidate.assignedTime,
+        assignedTime = loadedCandidate?.assignedTime.orEmpty(),
         arrivalTime = arrival,
-        minutesLate = (timeToMinutes(arrival) - timeToMinutes(candidate.assignedTime)).coerceAtLeast(0),
+        minutesLate = loadedCandidate?.let {
+            (timeToMinutes(arrival) - timeToMinutes(it.assignedTime)).coerceAtLeast(0)
+        } ?: 0,
         reason = reason,
         onReasonChange = { reason = it },
         onArrivalTimeClick = { showTimePicker = true },
-        onSaveClick = onBack,
+        onSaveClick = {
+            if (!isSaving && loadedCandidate != null) {
+                scope.launch {
+                    isSaving = true
+                    StaffRepository.registerIncidence(
+                        userId = userId,
+                        typeLabel = type.label,
+                        category = category,
+                        reason = reason.ifBlank { "Sin descripción adicional." },
+                    )
+                        .onSuccess {
+                            showSaved()
+                            onBack()
+                        }
+                        .onFailure { showSaveError() }
+                    isSaving = false
+                }
+            }
+        },
         onBackClick = onBack,
         incidentCategories = IncidentCategories,
         selectedIncidentCategory = category,
@@ -95,8 +168,8 @@ private fun RegisterIncidenceDestination(
     }
 }
 
-private fun initialType(status: AttendanceStatus): IncidenceType = when (status) {
-    AttendanceStatus.Absent -> IncidenceType.Absence
-    AttendanceStatus.OnTime -> IncidenceType.Incident
-    else -> IncidenceType.Delay
+private fun initialType(status: String?): IncidenceType = when (status?.trim()?.lowercase()) {
+    "absent", null -> IncidenceType.Absence
+    "late" -> IncidenceType.Delay
+    else -> IncidenceType.Incident
 }
