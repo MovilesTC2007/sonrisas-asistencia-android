@@ -26,8 +26,8 @@ interface SonrisasApiService {
     @POST("auth/logout")
     suspend fun logout()
 
-    // Response<> en vez del tipo directo para poder leer el 409 (UUID repetido = ya sincronizado)
-    // sin que Retrofit lance excepcion. AuthInterceptor agrega el token.
+    // Response<> en vez del tipo directo para poder leer el 409 sin que Retrofit lance excepcion.
+    // AuthInterceptor agrega el token.
     @POST("attendance")
     suspend fun createAttendance(@Body body: AttendanceRequestDto): Response<ResponseBody>
 

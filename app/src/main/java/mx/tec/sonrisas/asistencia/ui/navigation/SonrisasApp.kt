@@ -216,6 +216,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
         composable(SonrisasTab.Inicio.route) { entry ->
             val scope = rememberCoroutineScope()
             val attendanceRepository = remember { AttendanceRepository() }
+            var clockingIn by remember { mutableStateOf(false) }
             val showNoConnectionToast = rememberSonrisasToast("Sin conexión: no se pudo registrar tu entrada")
             val showClockInRejectedToast =
                 rememberSonrisasToast("No se pudo registrar tu entrada (¿ya la registraste hoy?)")
@@ -230,14 +231,19 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                     isOnline = MockData.IS_ONLINE,
                     pendingRecordsCount = MockData.PENDING_RECORDS,
                     onClockActionClick = {
-                        scope.launch {
-                            when (attendanceRepository.clockIn()?.syncState) {
-                                SyncState.Synced -> entry.ifResumed {
-                                    navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION)
+                        if (!clockingIn) {
+                            clockingIn = true
+                            scope.launch {
+                                val result = attendanceRepository.clockIn()
+                                clockingIn = false
+                                when (result?.syncState) {
+                                    SyncState.Synced -> entry.ifResumed {
+                                        navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION)
+                                    }
+                                    SyncState.Pending -> showNoConnectionToast()
+                                    SyncState.Failed -> showClockInRejectedToast()
+                                    null -> showNoShiftToast()
                                 }
-                                SyncState.Pending -> showNoConnectionToast()
-                                SyncState.Failed -> showClockInRejectedToast()
-                                null -> showNoShiftToast()
                             }
                         }
                     },

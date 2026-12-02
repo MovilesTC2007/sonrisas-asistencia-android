@@ -36,11 +36,11 @@ class AttendanceRepository(private val api: SonrisasApiService = RetrofitClient.
         }
     }
 
-    // Synced = el servidor lo guardo (o, con conflictMeansSynced, ya tenia ese uuid: 409)
-    // El backend responde 409 tanto por uuid repetido como por turno+fecha ya ocupados,
-    // por eso clockIn() pide conflictMeansSynced = false: ahi un 409 significa que ya hay entrada hoy.
+    // Synced = el servidor lo guardo (o ya tenia ese uuid: 409, solo si conflictMeansSynced)
     // Pending = no hubo internet, se reintenta despues
     // Failed = el servidor lo rechazo
+    // El backend responde 409 tanto por uuid repetido como por turno+fecha ya ocupados;
+    // clockIn() pide conflictMeansSynced = false porque ahi un 409 significa que ya hay entrada hoy.
     suspend fun sync(attendance: Attendance, conflictMeansSynced: Boolean = true): Attendance {
         val body = AttendanceRequestDto(
             userId = attendance.userId,
