@@ -225,7 +225,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
             val showNoShiftToast = rememberSonrisasToast("No se encontró tu turno de hoy")
             when (role) {
                 UserRole.Empleado -> AttendanceScreen(
-                    userName = MockData.EMPLOYEE_NAME,
+                    userName = rememberSessionUser()?.name.orEmpty(),
                     shiftSchedule = MockData.SHIFT_SCHEDULE,
                     shiftRole = MockData.SHIFT_ROLE,
                     shiftStatus = ShiftStatus.NotClockedIn,
@@ -252,7 +252,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                 )
 
                 UserRole.Responsable -> ManagerHomeScreen(
-                    managerName = MockData.MANAGER_NAME,
+                    managerName = rememberSessionUser()?.name.orEmpty(),
                     presentCount = MockData.PRESENT_COUNT,
                     delayedCount = MockData.DELAYED_COUNT,
                     absentCount = MockData.ABSENT_COUNT,

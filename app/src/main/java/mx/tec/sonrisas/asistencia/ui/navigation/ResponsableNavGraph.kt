@@ -64,11 +64,12 @@ internal object ManagementRoutes {
 @Composable
 internal fun EmployeeProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
+    val sessionUser = rememberSessionUser()
     UserProfileScreen(
-        fullName = "Fernando Anckerman Ramírez",
+        fullName = sessionUser.displayName(),
         roleSummary = MockData.SHIFT_ROLE,
         details = listOf(
-            AccountDetail(label = "Correo", value = "fernando@gmail.com"),
+            AccountDetail(label = "Correo", value = sessionUser?.email.orEmpty()),
             AccountDetail(label = "Estancia", value = "Arcoíris · Lactantes"),
             AccountDetail(label = "Horario", value = MockData.SHIFT_SCHEDULE),
         ),
@@ -86,8 +87,12 @@ internal fun EmployeeProfileDestination(navController: NavHostController) {
 @Composable
 internal fun ManagerProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
+    val sessionUser = rememberSessionUser()
     ResponsableProfileScreen(
-        profile = MockData.responsableProfile,
+        profile = MockData.responsableProfile.copy(
+            fullName = sessionUser.displayName(),
+            email = sessionUser?.email.orEmpty(),
+        ),
         onLogoutClick = {
             scope.launch {
                 AuthRepository.logout()
