@@ -1,81 +1,63 @@
 # Handoff — Sonrisas de Cristal Android
 
-Branch: `integration/2026-12-02` (pushed to origin, NOT merged to main).
-Backend: `~/sonrisas-cristal-backend`, branch `integration/2026-12-02` (pushed to
-origin, NOT merged to main/development) — merges `feature/33-attendance-read-endpoints`
-+ `Direction_endpoints`. **This is the branch the local docker compose stack runs.**
+Branch: `integration/2026-12-02` (pushed, NOT merged to main). Includes:
+`issue-33-registro-captura` + `DirectionNav` + `feature/30-estancias-frontend` +
+`DatosRealesResponsable` (PR #52) + location/geofence commits.
 
-Both are in a known-good state as of now: backend 80/80 pytest passing, Android
-compile+detekt+ktlint+unit tests passing, and verified live on the emulator logged in
-as director (`laura.gomez@sonrisascristal.com` / `Test1234!`) — Dirección Inicio,
-Estancias (117 real daycares), Reportes/Estadísticas, Estancia detail all load real
-data from the backend.
+Backend: `~/sonrisas-cristal-backend`, branch `integration/2026-12-02` (pushed, NOT
+merged). Includes `feature/33-attendance-read-endpoints` + `Direction_endpoints` +
+`endpointsResponsable` (PR #52). 86/86 pytest passing.
 
-## Done (real backend data)
+## Fixed this session
 
-- **Login/session**: real, token-based, role from backend.
-- **Empleado Inicio**: name, shift status, recent records from `myAttendance()`;
-  online/pending from Room+NetworkMonitor. (`ui/navigation/EmpleadoNavGraph.kt`)
-- **Mis asistencias / Lista de hoy (responsable)**: real, with registeredBy names.
-  (`MyAttendanceRoute.kt`, `TodayListDestination.kt`)
-- **Responsable Inicio**: present/delayed/absent counts from `daycareAttendance()`.
-- **Staff (Personal tab)**: list/detail/new-staff real (`StaffRepository.kt`).
-- **Estancias (Dirección)**: list + detail (header, areas, personnel, month summary) —
-  all real, via `/daycares` (simple list, feature/30) and `/daycares/{id}/summary`
-  (rich detail, Direction_endpoints).
-- **Dirección dashboard/reportes/estadísticas/historial/perfil**: real, via
-  `DireccionRepository.kt` + `/reports/*`.
+- **Backend PR #52 compile error**: `fpdf` import crashed the API on boot — `uv sync`
+  just hadn't picked up the new dependency after merge; resolved by restarting the
+  container (forces `uv sync --locked`).
+- **`/daycares` route collision** between feature/30 (simple list) and
+  Direction_endpoints (rich dashboard): moved the dashboard one to `GET /reports/daycares`.
+- **Postgres silently missing new SQL functions**: init scripts only run once on an
+  empty volume — any new `functions.sql` content added to a running stack is ignored
+  until `docker volume rm sonrisas-cristal-backend_postgres_data` + rebuild.
+- **Login showed raw Java/OkHttp exception text** ("failed to connect to /10.0.2.2...")
+  instead of a friendly message on no-connection/timeout: `AuthRepository.apiCall` only
+  translated `HttpException`, not `IOException`/`SocketTimeoutException`. Fixed — this
+  also fixes the same leak in ~20 Responsable screens that reuse this function.
+- **Registrar incidencia was 100% mock** (candidate list + save button did nothing):
+  wired to `StaffRepository.getIncidenceCandidates()` (real dashboard data) and
+  `registerIncidence()` (`POST /personnel-history`). Verified end-to-end — confirmed a
+  real row in the `personnel_history` table from an on-device test.
+- **Dar de baja / Trasladar / Corregir registro**: already wired to real endpoints from
+  the `DatosRealesResponsable` merge — verified `DeactivateStaffScreen` loads a real
+  profile (`StaffRepository.getDetails`) on-device. Did not tap "Confirmar baja" (would
+  permanently deactivate a real seed user in the shared dev DB).
+- Deleted now-dead `MockData.incidenceCandidates/incidenceCandidate/managerRequests/
+  managerRequest/responsableProfile/PENDING_REQUESTS/areaCoverage/staffRoles/areas` —
+  nothing referenced them anymore after the above merges.
 
-## Two bugs fixed today (both resolved, verified)
+## Still mock (scoped, not done — see reasons)
 
-1. **Backend `/daycares` route collision**: two branches each defined `GET /daycares`
-   with a different response shape (feature/30's simple geolocation list vs
-   Direction_endpoints' rich dashboard summary). Fixed by moving the dashboard one to
-   `GET /reports/daycares` (see `api/routers/reports.py` / `daycares.py` on the
-   backend's `integration/2026-12-02`).
-2. **Android pointed at the old path**: `SonrisasApiService.getDireccionDaycares()`
-   still had `@GET("daycares")` after the backend route moved — would have
-   404/parse-failed. Fixed to `@GET("reports/daycares")`.
+- `MockData.SHIFT_SCHEDULE`/`SHIFT_ROLE` (Empleado home + profile "Horario"/puesto) —
+  backend has the data (shift entry/exit hours, position) but needs a few calls
+  (`getUserShifts`→`getShift`, `getPosition`) wired in; skipped for time.
+- `MockData.estancias` + `RESPONSABLE_INVITE_CODE` ("Nuevo responsable" flow, Dirección
+  inviting an encargado): the daycare dropdown could use `DaycareRepository.list()`
+  today, but the "generate code" button doesn't call the backend at all — it needs
+  `POST /invitations` with a real `role_id` for "encargado". **Blocker**: there's no
+  `GET /roles` list endpoint on the backend (only `GET /roles/{id}`), so Android has no
+  way to resolve the role description → id. Needs a backend endpoint first.
+- Empleado `REQUEST_DATE`/`requestHistory` — `GET /users/{id}/requests` exists
+  (`api.getUserRequests` → list of ids, then `GET /requests/{id}` per id) but not wired.
 
-## Hardcoded/mock data still left (ui/navigation/MockData.kt)
+## Local dev gotchas
 
-- `SHIFT_SCHEDULE`, `SHIFT_ROLE` — backend has no per-shift schedule/role endpoint yet.
-- Responsable: `areaCoverage`, `staffRoles`, `areas`, `managerRequests`/
-  `PENDING_REQUESTS`, `incidenceCandidates` — backend has `areas.py`/`requests.py` but
-  no Android wiring (CRUD, not just reads — bigger task).
-- `RESPONSABLE_INVITE_CODE`, `estancias` (dropdown in "Nuevo responsable") — needs
-  `POST /invitations` with role+position. **Only remaining mock piece in Dirección.**
-- Empleado `REQUEST_DATE`, `requestHistory` — needs `/users/{id}/requests` wiring.
-- Responsable `DeactivateStaffScreen`/`TransferStaffScreen` — no backend mutation wired.
-
-## Not yet click-tested on-device (should work, not verified)
-
-- Reportes → Exportar (file download/share).
-- Historial (change history list + event detail).
-
-## Local dev setup gotchas
-
-- Backend: `docker compose -f compose.yml -f compose.dev.yml up --build -d` (plain
-  `docker compose up` does NOT publish port 8000 → emulator can't reach it).
-- **If any endpoint 500s right after adding new SQL (functions/tables) and the
-  container was NOT freshly built**: Postgres only runs
-  `/docker-entrypoint-initdb.d/*.sql` once, on an empty data volume — new SQL added to
-  an existing running stack is silently ignored. Fix:
-  ```
-  docker compose -f compose.yml -f compose.dev.yml down
-  docker volume rm sonrisas-cristal-backend_postgres_data
-  docker compose -f compose.yml -f compose.dev.yml up --build -d
-  ```
-  Wait for `docker logs sonrisas-cristal-backend-db-1` to show `listening on IPv4
-  address` (seed.sql is large, takes a few minutes), then
-  `docker restart sonrisas-cristal-backend-api-1` (its DB connection pool doesn't
-  self-heal if it started while the DB was mid-reinit).
-- If the Android app crashes on launch with `Migration didn't properly handle:
-  attendance(...)`, it's a stale Room DB from a different branch's schema —
-  `adb uninstall mx.tec.sonrisas.asistencia` then reinstall. Not a code bug.
-
-## For the demo
-
-Backend + Dirección module are both in good shape now. Remaining gaps are scoped and
-listed above (Responsable CRUD screens, invite flow) — none block a walkthrough of
-Empleado, Responsable, or Dirección's core screens.
+- Backend: `docker compose -f compose.yml -f compose.dev.yml up --build -d`.
+- After adding new SQL functions/tables to an already-running stack:
+  `docker compose -f compose.yml -f compose.dev.yml down && docker volume rm
+  sonrisas-cristal-backend_postgres_data && docker compose -f compose.yml -f
+  compose.dev.yml up --build -d`, wait for `docker logs sonrisas-cristal-backend-db-1`
+  to show `listening on IPv4 address`, then `docker restart sonrisas-cristal-backend-api-1`.
+- If a new Python dependency was added (e.g. for PDF export), `docker restart
+  sonrisas-cristal-backend-api-1` after rebuild to force `uv sync`.
+- Android crash on launch with `Migration didn't properly handle: attendance(...)`:
+  stale Room DB from another branch's schema — `adb uninstall
+  mx.tec.sonrisas.asistencia` then reinstall.
