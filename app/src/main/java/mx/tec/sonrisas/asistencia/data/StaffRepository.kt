@@ -46,7 +46,7 @@ object StaffRepository {
             var staffRoleId: String? = null
             for (roleId in roleIds) {
                 val roleDescription = AuthRepository.apiCall { api.getRole(roleId).description }
-                if (roleDescription.equals("staff", ignoreCase = true)) {
+                if (roleDescription.equals("staff", ignoreCase = true)){
                     staffRoleId = roleId
                     break
                 }
@@ -119,13 +119,22 @@ object StaffRepository {
                     }.description
                 }
 
-            people.map { person ->
-                StaffDirectoryEntry(
-                    userId = person.userId,
-                    name = "${person.person.name} ${person.person.lastname}".trim(),
-                    position = person.person.positionId?.let(positions::get) ?: "Puesto no asignado",
-                )
-            }.sortedBy { it.name }
+            people.filterNot { person ->
+                    person.person.positionId
+                        ?.let(positions::get)
+                        ?.trim()
+                        ?.equals("director", ignoreCase = true) == true
+                }
+                .map { person ->
+                    StaffDirectoryEntry(
+                        userId = person.userId,
+                        name = "${person.person.name} ${person.person.lastname}".trim(),
+                        position = person.person.positionId
+                            ?.let(positions::get)
+                            ?: "Puesto no asignado",
+                    )
+                }
+                .sortedBy { it.name }
         }
     }
 
