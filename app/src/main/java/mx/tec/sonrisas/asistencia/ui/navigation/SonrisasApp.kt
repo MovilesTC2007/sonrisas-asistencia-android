@@ -215,7 +215,6 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
     navigation(startDestination = SonrisasTab.Inicio.route, route = SonrisasRoutes.MAIN_GRAPH) {
         composable(SonrisasTab.Inicio.route) { entry ->
             val scope = rememberCoroutineScope()
-            val sessionUser = rememberSessionUser()
             val attendanceRepository = remember { AttendanceRepository() }
             var clockingIn by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { attendanceRepository.syncPending() }
@@ -226,7 +225,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
             val showNoShiftToast = rememberSonrisasToast("No se encontró tu turno de hoy")
             when (role) {
                 UserRole.Empleado -> AttendanceScreen(
-                    userName = sessionUser?.name.orEmpty(),
+                    userName = rememberSessionUser()?.name.orEmpty(),
                     shiftSchedule = MockData.SHIFT_SCHEDULE,
                     shiftRole = MockData.SHIFT_ROLE,
                     shiftStatus = ShiftStatus.NotClockedIn,
@@ -253,7 +252,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                 )
 
                 UserRole.Responsable -> ManagerHomeScreen(
-                    managerName = sessionUser?.name.orEmpty(),
+                    managerName = rememberSessionUser()?.name.orEmpty(),
                     presentCount = MockData.PRESENT_COUNT,
                     delayedCount = MockData.DELAYED_COUNT,
                     absentCount = MockData.ABSENT_COUNT,
