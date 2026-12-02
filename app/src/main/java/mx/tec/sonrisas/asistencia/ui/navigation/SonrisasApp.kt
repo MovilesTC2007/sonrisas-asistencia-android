@@ -338,9 +338,10 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
         }
         pushComposable(
             route = SonrisasRoutes.STAFF_DETAIL,
-            arguments = listOf(navArgument(SonrisasRoutes.STAFF_ID_ARG) { type = NavType.IntType }),
+            arguments = listOf(navArgument(SonrisasRoutes.STAFF_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
             DetailStaffScreen(
+                staffId = entry.arguments?.getString(SonrisasRoutes.STAFF_ID_ARG).orEmpty(),
                 onBack = { entry.ifResumed { navController.popBackStack() } },
                 onEdit = { entry.ifResumed { navController.navigate(ManagementRoutes.ASSIGN_SHIFT) } },
                 onTransfer = { entry.ifResumed { navController.navigate(ManagementRoutes.TRANSFER_STAFF) } },

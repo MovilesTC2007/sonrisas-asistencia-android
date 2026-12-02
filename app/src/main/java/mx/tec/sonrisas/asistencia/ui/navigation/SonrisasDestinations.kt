@@ -114,7 +114,7 @@ object SonrisasRoutes {
         if (filter == null) "estancias/lista" else "estancias/lista?filtro=$filter"
 
     fun estanciaDetail(estanciaId: Int) = "estancias/detalle/$estanciaId"
-    fun staffDetail(staffId: Int) = "personal/detalle/$staffId"
+    fun staffDetail(staffId: String) = "personal/detalle/$staffId"
     fun reports(view: String? = null, estanciaId: Int? = null): String {
         val params = listOfNotNull(
             view?.let { "vista=$it" },

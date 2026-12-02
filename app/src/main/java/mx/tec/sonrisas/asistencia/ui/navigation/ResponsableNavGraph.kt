@@ -44,7 +44,9 @@ internal object ManagementRoutes {
     const val INVITE_CODE = "responsable/codigo-invitacion"
     const val INVITE_NAME_ARG = "nombre"
     const val INVITE_DETAIL_ARG = "detalle"
-    const val NEW_STAFF_INVITE = "responsable/alta-persona/codigo?nombre={nombre}&detalle={detalle}"
+    const val INVITE_CODE_ARG = "codigo"
+    const val NEW_STAFF_INVITE =
+        "responsable/alta-persona/codigo?nombre={nombre}&detalle={detalle}&codigo={codigo}"
     const val DEACTIVATE = "responsable/dar-de-baja"
     const val TRANSFER_STAFF = "responsable/trasladar"
     const val REQUESTS_LIST = "responsable/solicitudes"
@@ -54,8 +56,9 @@ internal object ManagementRoutes {
 
     fun registerIncidence(personId: Int) = "responsable/incidencias/$personId"
 
-    fun newStaffInvite(name: String, detail: String) =
-        "responsable/alta-persona/codigo?nombre=${Uri.encode(name)}&detalle=${Uri.encode(detail)}"
+    fun newStaffInvite(name: String, detail: String, code: String) =
+        "responsable/alta-persona/codigo?nombre=${Uri.encode(name)}" +
+            "&detalle=${Uri.encode(detail)}&codigo=${Uri.encode(code)}"
 
     fun requestReview(requestId: Int) = "responsable/solicitudes/$requestId"
 }
@@ -172,8 +175,10 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
     pushComposable(ManagementRoutes.NEW_STAFF) { entry ->
         NewStaffScreen(
             onBack = back,
-            onSaveClick = { name, detail ->
-                entry.ifResumed { navController.navigate(ManagementRoutes.newStaffInvite(name, detail)) }
+            onSaveClick = { name, detail, code ->
+                entry.ifResumed {
+                    navController.navigate(ManagementRoutes.newStaffInvite(name, detail, code))
+                }
             },
         )
     }
@@ -189,11 +194,17 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
                 type = NavType.StringType
                 defaultValue = ""
             },
+            navArgument(ManagementRoutes.INVITE_CODE_ARG) {
+                type = NavType.StringType
+                defaultValue = ""
+            },
         ),
     ) { entry ->
         InviteCodeScreen(
             recipientName = entry.arguments?.getString(ManagementRoutes.INVITE_NAME_ARG).orEmpty(),
             recipientDetail = entry.arguments?.getString(ManagementRoutes.INVITE_DETAIL_ARG).orEmpty(),
+            code = entry.arguments?.getString(ManagementRoutes.INVITE_CODE_ARG).orEmpty(),
+            validity = "Un solo uso · vence en 3 días",
             // Ya se guardó: regresa a la lista de personal, no al formulario.
             onBack = {
                 entry.ifResumed { navController.popBackStack(SonrisasTab.Personal.route, inclusive = false) }
