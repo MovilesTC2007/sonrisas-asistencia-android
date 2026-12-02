@@ -216,6 +216,10 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
         composable(SonrisasTab.Inicio.route) { entry ->
             val scope = rememberCoroutineScope()
             val attendanceRepository = remember { AttendanceRepository() }
+            val showNoConnectionToast = rememberSonrisasToast("Sin conexión: no se pudo registrar tu entrada")
+            val showClockInRejectedToast =
+                rememberSonrisasToast("No se pudo registrar tu entrada (¿ya la registraste hoy?)")
+            val showNoShiftToast = rememberSonrisasToast("No se encontró tu turno de hoy")
             when (role) {
                 UserRole.Empleado -> AttendanceScreen(
                     userName = MockData.EMPLOYEE_NAME,
@@ -227,9 +231,13 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                     pendingRecordsCount = MockData.PENDING_RECORDS,
                     onClockActionClick = {
                         scope.launch {
-                            val saved = attendanceRepository.clockIn()
-                            if (saved != null && saved.syncState != SyncState.Failed) {
-                                entry.ifResumed { navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION) }
+                            when (attendanceRepository.clockIn()?.syncState) {
+                                SyncState.Synced -> entry.ifResumed {
+                                    navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION)
+                                }
+                                SyncState.Pending -> showNoConnectionToast()
+                                SyncState.Failed -> showClockInRejectedToast()
+                                null -> showNoShiftToast()
                             }
                         }
                     },
