@@ -15,7 +15,6 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
-import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.WeekDay
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
@@ -31,7 +30,6 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestsL
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.NewStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RequestReviewScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfileScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayAttendanceEntry
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TransferStaffScreen
 
 internal object ManagementRoutes {
@@ -61,14 +59,6 @@ internal object ManagementRoutes {
 
     fun requestReview(requestId: Int) = "responsable/solicitudes/$requestId"
 }
-
-private val TodayEntries = listOf(
-    TodayAttendanceEntry("Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
-    TodayAttendanceEntry("Lucía Hernández", "Lactantes", "7:58", AttendanceStatus.OnTime),
-    TodayAttendanceEntry("Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay, "Elena Ruiz"),
-    TodayAttendanceEntry("María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay, "Elena Ruiz"),
-    TodayAttendanceEntry("Sofía Ramírez", "Maternales", null, AttendanceStatus.Absent),
-)
 
 // Pestaña Perfil del rol Empleado.
 @Composable

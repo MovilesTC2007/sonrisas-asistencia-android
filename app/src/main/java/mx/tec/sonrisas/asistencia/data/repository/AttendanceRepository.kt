@@ -107,6 +107,8 @@ class AttendanceRepository(
         }
     }
 
+    // Un error al parsear la respuesta no debe tumbar la app, por eso se captura Exception.
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun <T> remote(block: suspend () -> T): Result<T> = try {
         Result.success(block())
     } catch (e: IOException) {
