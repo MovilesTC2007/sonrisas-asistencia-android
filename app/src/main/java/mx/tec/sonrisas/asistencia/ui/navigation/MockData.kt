@@ -34,7 +34,7 @@ internal object MockData {
     const val PENDING_REQUESTS = 2
     val managerRequests = listOf(
         ManagerRequest(
-            id = 1,
+            id = "1",
             personName = "Fernando Anckerman Ramírez",
             roleLabel = "Maestro · Lactantes",
             requestType = "Permiso por horas",
@@ -44,7 +44,7 @@ internal object MockData {
             coverageWarning = "Lactantes queda con 2 de 3 personas de 9:00 a 11:00.",
         ),
         ManagerRequest(
-            id = 2,
+            id = "2",
             personName = "Lucía Hernández Ruiz",
             roleLabel = "Maestra · Lactantes",
             requestType = "Cambio de turno",
@@ -53,7 +53,7 @@ internal object MockData {
             status = ManagerRequestStatus.Pending,
         ),
         ManagerRequest(
-            id = 3,
+            id = "3",
             personName = "Rosa Pérez García",
             roleLabel = "Auxiliar · Lactantes",
             requestType = "Falta justificada",
@@ -62,7 +62,7 @@ internal object MockData {
             status = ManagerRequestStatus.Approved,
         ),
         ManagerRequest(
-            id = 4,
+            id = "4",
             personName = "Carmen López Vega",
             roleLabel = "Cocina",
             requestType = "Permiso por horas",
@@ -71,7 +71,7 @@ internal object MockData {
             status = ManagerRequestStatus.Rejected,
         ),
         ManagerRequest(
-            id = 5,
+            id = "5",
             personName = "Sofía Ramírez Cruz",
             roleLabel = "Maestra · Maternales",
             requestType = "Vacaciones",
@@ -125,5 +125,5 @@ internal object MockData {
     // Funciones
     fun incidenceCandidate(id: Int): IncidenceCandidate? = incidenceCandidates.firstOrNull { it.id == id }
 
-    fun managerRequest(id: Int): ManagerRequest? = managerRequests.firstOrNull { it.id == id }
+    fun managerRequest(id: String): ManagerRequest? = managerRequests.firstOrNull { it.id == id }
 }

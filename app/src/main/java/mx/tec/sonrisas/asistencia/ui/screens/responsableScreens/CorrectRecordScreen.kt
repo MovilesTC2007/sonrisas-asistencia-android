@@ -24,7 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,6 +81,11 @@ fun CorrectRecordScreen(
     modifier: Modifier = Modifier,
     exitHint: String? = null,
     onBackClick: () -> Unit = {},
+    isLoading: Boolean = false,
+    isSaving: Boolean = false,
+    errorMessage: String? = null,
+    canSave: Boolean = true,
+    onRetry: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -152,11 +159,23 @@ fun CorrectRecordScreen(
             icon = Icons.Outlined.Info,
             message = "Quedará en el historial que tú hiciste este cambio y cuándo.",
         )
+        if (isLoading) {
+            Spacer(Modifier.height(Spacing.md))
+            CircularProgressIndicator()
+        }
+        if (errorMessage != null) {
+            Spacer(Modifier.height(Spacing.md))
+            SonrisasNoticeBanner(
+                icon = Icons.Outlined.ErrorOutline,
+                message = errorMessage,
+            )
+            SonrisasPrimaryButton(text = "Reintentar", onClick = onRetry)
+        }
         Spacer(Modifier.height(Spacing.xl))
         SonrisasPrimaryButton(
-            text = "Guardar corrección",
+            text = if (isSaving) "Guardando..." else "Guardar corrección",
             onClick = onSaveClick,
-            enabled = selectedReason != null,
+            enabled = canSave && !isLoading && !isSaving && selectedReason != null,
         )
         Spacer(Modifier.height(Spacing.xxl))
     }

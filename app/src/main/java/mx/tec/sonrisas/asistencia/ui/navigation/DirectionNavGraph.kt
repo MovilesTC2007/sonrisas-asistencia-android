@@ -418,8 +418,9 @@ private fun ExportDestination(initialEstanciaId: String) {
 
     when (picking) {
         "from" -> SonrisasDatePickerDialog(
+            title = "Desde",
             initialDate = fromDate,
-            maxDate = toDate,
+            maximumDate = toDate,
             onConfirm = {
                 customFrom = it.toString()
                 picking = null
@@ -428,9 +429,10 @@ private fun ExportDestination(initialEstanciaId: String) {
             onDismiss = { picking = null },
         )
         "to" -> SonrisasDatePickerDialog(
+            title = "Hasta",
             initialDate = toDate,
-            minDate = fromDate,
-            maxDate = today,
+            minimumDate = fromDate,
+            maximumDate = today,
             onConfirm = {
                 customTo = it.toString()
                 picking = null

@@ -1,7 +1,6 @@
 package mx.tec.sonrisas.asistencia.ui.components
 
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
@@ -9,57 +8,65 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
 
-// Calendario para elegir una fecha. Las fechas fuera de [minDate, maxDate] no se pueden tocar.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SonrisasDatePickerDialog(
+    title: String,
     initialDate: LocalDate,
-    onConfirm: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
-    minDate: LocalDate? = null,
-    maxDate: LocalDate? = null,
+    onConfirm: (LocalDate) -> Unit,
+    minimumDate: LocalDate? = null,
+    maximumDate: LocalDate? = null,
 ) {
+    val yearRange = (minimumDate?.year ?: initialDate.year - 100)..(maximumDate?.year ?: initialDate.year + 100)
+    val selectableDates = remember(minimumDate, maximumDate) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val date = utcTimeMillis.toLocalDateUtc()
+                return (minimumDate == null || !date.isBefore(minimumDate)) &&
+                    (maximumDate == null || !date.isAfter(maximumDate))
+            }
+        }
+    }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initialDate.toUtcMillis(),
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val date = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
-                return (minDate == null || !date.isBefore(minDate)) && (maxDate == null || !date.isAfter(maxDate))
-            }
-        },
+        yearRange = yearRange,
+        selectableDates = selectableDates,
     )
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
-                onClick = {
-                    state.selectedDateMillis?.let {
-                        onConfirm(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
-                    }
-                },
                 enabled = state.selectedDateMillis != null,
-            ) { Text("Aceptar", color = BrandPurple) }
+                onClick = {
+                    state.selectedDateMillis?.let { onConfirm(it.toLocalDateUtc()) }
+                },
+            ) {
+                Text("Aceptar")
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar", color = BrandPurple) }
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
         },
     ) {
         DatePicker(
             state = state,
-            colors = DatePickerDefaults.colors(
-                selectedDayContainerColor = BrandPurple,
-                todayDateBorderColor = BrandPurple,
-                todayContentColor = BrandPurple,
-            ),
+            title = { Text(title) },
+            showModeToggle = false,
         )
     }
 }
 
-// El DatePicker de Material trabaja con medianoche UTC.
-private fun LocalDate.toUtcMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+private fun LocalDate.toUtcMillis(): Long =
+    atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun Long.toLocalDateUtc(): LocalDate =
+    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()

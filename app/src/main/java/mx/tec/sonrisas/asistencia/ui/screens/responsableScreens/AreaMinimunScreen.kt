@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,11 +26,11 @@ import androidx.compose.ui.unit.sp
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBackStyle
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasButtonSize
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasListCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStepper
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTintedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
-import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.components.sonrisasCardShadow
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.InkPrimary
@@ -43,6 +45,7 @@ data class StaffArea(
     val name: String,
     val detail: String,
     val minimum: Int,
+    val id: String = "",
 )
 
 @Composable
@@ -52,9 +55,13 @@ fun AreaMinimunScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onAddAreaClick: () -> Unit = {},
+    onSaveClick: () -> Unit = {},
+    isLoading: Boolean = false,
+    isSaving: Boolean = false,
+    isSaveEnabled: Boolean = true,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {},
 ) {
-    val showSavedToast = rememberSonrisasToast()
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -82,32 +89,43 @@ fun AreaMinimunScreen(
             )
 
             Spacer(Modifier.height(Spacing.xl))
-            SonrisasListCard(
-                items = areas.indices.toList(),
-                modifier = Modifier.sonrisasCardShadow(),
-            ) { index ->
-                AreaRow(
-                    area = areas[index],
-                    minimum = areas[index].minimum,
-                    onMinimumChange = { onMinimumChange(index, it) },
+            if (isLoading) {
+                CircularProgressIndicator()
+            } else if (errorMessage != null) {
+                SonrisasNoticeBanner(
+                    icon = Icons.Outlined.ErrorOutline,
+                    message = errorMessage,
+                    onClick = onRetry,
+                )
+            } else {
+                SonrisasListCard(
+                    items = areas.indices.toList(),
+                    modifier = Modifier.sonrisasCardShadow(),
+                ) { index ->
+                    AreaRow(
+                        area = areas[index],
+                        minimum = areas[index].minimum,
+                        onMinimumChange = { onMinimumChange(index, it) },
+                    )
+                }
+
+                Spacer(Modifier.height(Spacing.xxl))
+                SonrisasTintedButton(
+                    text = "Agregar área",
+                    onClick = onAddAreaClick,
+                    leadingIcon = Icons.Rounded.Add,
+                    size = SonrisasButtonSize.Large,
+                )
+
+                Spacer(Modifier.height(Spacing.xl + Spacing.sm))
+                SonrisasPrimaryButton(
+                    text = if (isSaving) "Guardando..." else "Guardar cambios",
+                    onClick = onSaveClick,
+                    enabled = isSaveEnabled && !isSaving,
+                    size = SonrisasButtonSize.Large,
+                    elevated = true,
                 )
             }
-
-            Spacer(Modifier.height(Spacing.xxl))
-            SonrisasTintedButton(
-                text = "Agregar área",
-                onClick = onAddAreaClick,
-                leadingIcon = Icons.Rounded.Add,
-                size = SonrisasButtonSize.Large,
-            )
-
-            Spacer(Modifier.height(Spacing.xl + Spacing.sm))
-            SonrisasPrimaryButton(
-                text = "Guardar cambios",
-                onClick = showSavedToast,
-                size = SonrisasButtonSize.Large,
-                elevated = true,
-            )
             Spacer(Modifier.height(Spacing.lg))
         }
     }
@@ -135,11 +153,13 @@ private fun AreaRow(
                 ),
                 color = InkPrimary,
             )
-            Text(
-                text = area.detail,
-                style = SonrisasTextStyle.Body.copy(fontSize = 16.sp, lineHeight = 24.sp),
-                color = InkSoft,
-            )
+            if (area.detail.isNotBlank()) {
+                Text(
+                    text = area.detail,
+                    style = SonrisasTextStyle.Body.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                    color = InkSoft,
+                )
+            }
         }
         Spacer(Modifier.width(Spacing.sm))
         SonrisasStepper(

@@ -19,8 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasAvatar
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasListCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
@@ -67,23 +70,15 @@ private data class ResponsableProfileAction(
 
 @Composable
 fun ResponsableProfileScreen(
-    profile: ResponsableProfile,
+    profile: ResponsableProfile?,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {},
     onChangePasswordClick: () -> Unit = {},
     onPrivacyNoticeClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
 ) {
-    val info = listOf(
-        ProfileInfoRow("Correo", profile.email),
-        ProfileInfoRow("Estancia a cargo", profile.estancia),
-        ProfileInfoRow("Personal a cargo", "${profile.staffCount} personas"),
-    )
-    val actions = listOf(
-        ResponsableProfileAction(Icons.Outlined.Lock, "Cambiar contraseña", onClick = onChangePasswordClick),
-        ResponsableProfileAction(Icons.Outlined.LocationOn, "Ubicación", trailingText = "Solo al registrar"),
-        ResponsableProfileAction(Icons.Outlined.Description, "Aviso de privacidad", onClick = onPrivacyNoticeClick),
-    )
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -95,11 +90,43 @@ fun ResponsableProfileScreen(
         Spacer(Modifier.height(Spacing.md))
         SonrisasTopBar(title = "Perfil")
         Spacer(Modifier.height(Spacing.lg))
-        ProfileHeader(fullName = profile.fullName, estancia = profile.estancia)
-        Spacer(Modifier.height(Spacing.lg))
-        SonrisasListCard(items = info) { item -> InfoRow(item = item) }
-        Spacer(Modifier.height(Spacing.lg))
-        SonrisasListCard(items = actions) { action -> ActionRow(action = action) }
+        when {
+            isLoading -> CircularProgressIndicator()
+            errorMessage != null -> SonrisasNoticeBanner(
+                icon = Icons.Outlined.ErrorOutline,
+                message = errorMessage,
+                onClick = onRetry,
+            )
+            profile != null -> {
+                val info = listOf(
+                    ProfileInfoRow("Correo", profile.email),
+                    ProfileInfoRow("Estancia a cargo", profile.estancia),
+                    ProfileInfoRow("Personal a cargo", "${profile.staffCount} personas"),
+                )
+                val actions = listOf(
+                    ResponsableProfileAction(
+                        Icons.Outlined.Lock,
+                        "Cambiar contraseña",
+                        onClick = onChangePasswordClick,
+                    ),
+                    ResponsableProfileAction(
+                        Icons.Outlined.LocationOn,
+                        "Ubicación",
+                        trailingText = "Solo al registrar",
+                    ),
+                    ResponsableProfileAction(
+                        Icons.Outlined.Description,
+                        "Aviso de privacidad",
+                        onClick = onPrivacyNoticeClick,
+                    ),
+                )
+                ProfileHeader(fullName = profile.fullName, estancia = profile.estancia)
+                Spacer(Modifier.height(Spacing.lg))
+                SonrisasListCard(items = info) { item -> InfoRow(item = item) }
+                Spacer(Modifier.height(Spacing.lg))
+                SonrisasListCard(items = actions) { action -> ActionRow(action = action) }
+            }
+        }
         Spacer(Modifier.height(Spacing.xl))
         SonrisasOutlinedButton(
             text = "Cerrar sesión",

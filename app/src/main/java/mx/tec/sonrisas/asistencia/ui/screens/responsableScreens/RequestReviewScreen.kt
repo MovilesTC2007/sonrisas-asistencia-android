@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,8 +55,6 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTypography
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
-import mx.tec.sonrisas.asistencia.ui.theme.StatusYellowInk
-import mx.tec.sonrisas.asistencia.ui.theme.StatusYellowTint
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceLilac
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
 
@@ -78,6 +77,12 @@ fun RequestReviewScreen(
     modifier: Modifier = Modifier,
     coverageWarning: String? = null,
     locationIssue: LocationIssue? = null,
+    status: ManagerRequestStatus = ManagerRequestStatus.Pending,
+    isLoading: Boolean = false,
+    isSaving: Boolean = false,
+    canResolve: Boolean = true,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {},
     onBackClick: () -> Unit = {},
 ) {
     val details = listOf(
@@ -104,8 +109,20 @@ fun RequestReviewScreen(
             Spacer(Modifier.height(Spacing.lg))
             SonrisasLocationNotice(issue = locationIssue)
         }
+        if (isLoading) {
+            Spacer(Modifier.height(Spacing.lg))
+            CircularProgressIndicator()
+        }
+        if (errorMessage != null) {
+            Spacer(Modifier.height(Spacing.lg))
+            SonrisasNoticeBanner(
+                icon = Icons.Outlined.ErrorOutline,
+                message = errorMessage,
+                onClick = onRetry,
+            )
+        }
         Spacer(Modifier.height(Spacing.lg))
-        RequesterCard(name = personName, roleLabel = roleLabel)
+        RequesterCard(name = personName, roleLabel = roleLabel, status = status)
         Spacer(Modifier.height(Spacing.lg))
         SonrisasListCard(items = details) { detail ->
             RequestDetailRow(detail = detail)
@@ -131,13 +148,15 @@ fun RequestReviewScreen(
         )
         Spacer(Modifier.height(Spacing.xl))
         SonrisasPrimaryButton(
-            text = "Aprobar",
+            text = if (isSaving) "Guardando..." else "Aprobar",
             onClick = onApproveClick,
+            enabled = canResolve && !isLoading && !isSaving,
         )
         Spacer(Modifier.height(Spacing.md))
         SonrisasOutlinedButton(
             text = "Rechazar",
             onClick = onRejectClick,
+            enabled = canResolve && !isLoading && !isSaving,
             destructive = true,
         )
         Spacer(Modifier.height(Spacing.xxl))
@@ -148,6 +167,7 @@ fun RequestReviewScreen(
 private fun RequesterCard(
     name: String,
     roleLabel: String,
+    status: ManagerRequestStatus = ManagerRequestStatus.Pending,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -173,13 +193,13 @@ private fun RequesterCard(
             )
             Spacer(Modifier.height(Spacing.sm))
             Text(
-                text = "Pendiente",
+                text = status.label,
                 style = SonrisasTypography.bodySmall,
-                color = StatusYellowInk,
+                color = status.ink,
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RadiusPill)
-                    .background(StatusYellowTint)
+                    .background(status.tint)
                     .padding(horizontal = Spacing.md, vertical = Spacing.xs),
             )
         }
