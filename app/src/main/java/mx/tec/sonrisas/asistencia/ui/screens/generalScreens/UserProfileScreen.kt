@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
@@ -33,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasAvatar
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasListCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
@@ -61,6 +63,7 @@ fun UserProfileScreen(
     modifier: Modifier = Modifier,
     onChangePasswordClick: () -> Unit = {},
     onPrivacyNoticeClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
 ) {
     val actions = listOf(
         ProfileAction(
@@ -100,6 +103,13 @@ fun UserProfileScreen(
         SonrisasListCard(items = actions) { action ->
             ProfileActionRow(action = action)
         }
+        Spacer(Modifier.height(Spacing.xl))
+        SonrisasOutlinedButton(
+            text = "Cerrar sesión",
+            onClick = onLogoutClick,
+            leadingIcon = Icons.AutoMirrored.Outlined.Logout,
+            destructive = true,
+        )
         Spacer(Modifier.height(Spacing.xxl))
     }
 }

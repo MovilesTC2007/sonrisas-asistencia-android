@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,7 +35,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.launch
+import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.local.TokenStore
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBottomBar
+import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceConfirmationScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.MyAttendanceScreen
@@ -50,13 +56,6 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffScreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
 
-// MAIN CONTAINER
-// IDEA BASE:
-// primero Scaffold para los margenes de la app con huecos para las tarjetas y contenidos
-// Parte central es el navhost donde se llaman las pantallas explicitamente pues
-// //despues por final es la navbar aqui se dibuja directo para no llamarlo por pantalla realmente
-// El funcionamiento de este codigo es para el manejo de rutas entre cada pantalla
-
 private const val NAV_ANIM_MS = 300 // screens Transition
 private const val FADE_MS = 220 // mismo movimiento de transicion
 
@@ -66,9 +65,23 @@ fun SonrisasApp(
     modifier: Modifier = Modifier,
     startAtLogin: Boolean = true,
     navController: NavHostController = rememberNavController(),
+    // Indica al llamador (MainActivity) que el rol vino del login
+    onRoleResolved: (UserRole) -> Unit = {},
 ) {
     // los siguientes comandos son para navegacion continua y actualizacion del Scaffold a tiempo real no fake yo no lo descargo porque ya lo tengo
     val backStackEntry by navController.currentBackStackEntryAsState()
+
+    val sessionExpired by TokenStore.sessionExpired.collectAsState()
+    val showSessionExpiredToast = rememberSonrisasToast("Tu sesión expiró, inicia sesión de nuevo")
+    LaunchedEffect(sessionExpired) {
+        if (sessionExpired) {
+            navController.navigate(SonrisasRoutes.ACCESS_GRAPH) {
+                popUpTo(SonrisasRoutes.MAIN_GRAPH) { inclusive = true }
+            }
+            showSessionExpiredToast()
+            TokenStore.consumeSessionExpired()
+        }
+    }
 
     // corroboracion de rol para su pantalla
     val tabs = role.tabs
@@ -107,12 +120,12 @@ fun SonrisasApp(
             }
         },
     ) { innerPadding ->
-        // para no consumir espacio extra tomamos el innerPadding para que se sopreponga sin consumirlo
 
         SonrisasNavHost(
             navController = navController,
             role = role,
             startAtLogin = startAtLogin,
+            onRoleResolved = onRoleResolved,
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
@@ -120,12 +133,13 @@ fun SonrisasApp(
     }
 }
 
-// MAPA DE RUTAS: este es el good para cambiar cuando agreguemos las nuevas pantallas faltantes
+// MAPA DE RUTAS: Cambiar cuando agreguemos las nuevas pantallas faltantes
 @Composable
 private fun SonrisasNavHost(
     navController: NavHostController,
     role: UserRole,
     startAtLogin: Boolean,
+    onRoleResolved: (UserRole) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -135,17 +149,42 @@ private fun SonrisasNavHost(
         enterTransition = { fadeIn(tween(FADE_MS)) },
         exitTransition = { fadeOut(tween(FADE_MS)) },
     ) {
-        accessGraph(navController = navController, role = role)
+        accessGraph(navController = navController, role = role, onRoleResolved = onRoleResolved)
         mainGraph(navController = navController, role = role)
     }
 }
 
-private fun NavGraphBuilder.accessGraph(navController: NavHostController, role: UserRole) {
+private fun NavGraphBuilder.accessGraph(
+    navController: NavHostController,
+    role: UserRole,
+    onRoleResolved: (UserRole) -> Unit,
+) {
     navigation(startDestination = SonrisasRoutes.LOGIN, route = SonrisasRoutes.ACCESS_GRAPH) {
         composable(SonrisasRoutes.LOGIN) { entry ->
+            val scope = rememberCoroutineScope()
+            var isLoading by rememberSaveable { mutableStateOf(false) }
+            var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+
             LoginScreen(
-                // esto es para el Mockup PARA QUE ENTRE CUALQUIER DATO DE CONTRASEÑA Y ASI igual se deja para cuando llamemos al back
-                onLogin = { _, _ -> entry.ifResumed { navController.onSignedIn(role) } },
+                isLoading = isLoading,
+                errorMessage = errorMessage,
+                onLogin = onLogin@{ email, password ->
+                    if (isLoading) return@onLogin
+                    isLoading = true
+                    errorMessage = null
+                    scope.launch {
+                        AuthRepository.login(email, password)
+                            .onSuccess { signedInRole ->
+                                isLoading = false
+                                onRoleResolved(signedInRole)
+                                entry.ifResumed { navController.onSignedIn(signedInRole) }
+                            }
+                            .onFailure { error ->
+                                isLoading = false
+                                errorMessage = error.message ?: "No se pudo iniciar sesión"
+                            }
+                    }
+                },
                 onInviteCode = { entry.ifResumed { navController.navigate(SonrisasRoutes.CREATE_ACCOUNT) } },
             )
         }
@@ -162,7 +201,7 @@ private fun NavGraphBuilder.accessGraph(navController: NavHostController, role: 
                     entry.ifResumed {
                         navController.enterMainGraph()
                     }
-                }, // considerar para el permiso de uso de Ubicacion, ahorita elimino el mensaje xd
+                },
             )
         }
     }
@@ -249,7 +288,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
             composable(SonrisasTab.Perfil.route) {
                 when (role) {
                     UserRole.Responsable -> ManagerProfileDestination(navController)
-                    else -> EmployeeProfileDestination()
+                    else -> EmployeeProfileDestination(navController)
                 }
             }
         }
@@ -303,9 +342,9 @@ private fun EmployeeRequestsDestination() {
     )
 }
 
-// SECCION DE MANEJO DE PESTAÑAS good
+// SECCION DE MANEJO DE PESTAÑAS
 // OBTENIDO DE: https://developer.android.com/guide/navigation/backstack/multi-back-stacks?hl=es-419
-// LA IDEA ES QUE el botón "atrás" desde cualquier pestaña regresa a Inicio y desde Inicio sale de la app.
+// El botón "atrás" desde cualquier pestaña regresa a Inicio y desde Inicio sale de la app.
 internal fun NavHostController.navigateToTab(tab: SonrisasTab) {
     navigate(tab.route) {
         popUpTo(SonrisasTab.Inicio.route) { saveState = true }
