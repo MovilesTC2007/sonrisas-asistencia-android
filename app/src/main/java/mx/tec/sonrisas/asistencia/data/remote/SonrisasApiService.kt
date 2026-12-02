@@ -69,14 +69,15 @@ interface SonrisasApiService {
     @GET("daycares/{id}")
     suspend fun getDaycare(@Path("id") daycareId: String): DaycareDto
 
-    // Direccion endpoints. NOTA: /daycares (dashboard) y /daycares/{id} (Estancias de
-    // feature/30, arriba) apuntan al mismo recurso pero vienen de ramas de backend distintas
-    // con formas de respuesta distintas (get_all_daycares vs report_daycares); de ahi el
-    // nombre getDireccionDaycares en vez de reusar getDaycares. Hay que alinear el backend.
+    // Direccion endpoints.
     @GET("reports/overview")
     suspend fun getOverview(): OverviewDto
 
-    @GET("daycares")
+    // El dashboard de Direccion necesita cobertura/nivel por estancia (report_daycares);
+    // la pantalla de Estancias (feature/30, arriba) necesita geolocalizacion (get_all_daycares).
+    // Mismo recurso, formas distintas -> el backend expone el resumen de Direccion en
+    // /reports/daycares en vez de pisar GET /daycares.
+    @GET("reports/daycares")
     suspend fun getDireccionDaycares(): DaycareListDto
 
     @GET("daycares/{id}/summary")
