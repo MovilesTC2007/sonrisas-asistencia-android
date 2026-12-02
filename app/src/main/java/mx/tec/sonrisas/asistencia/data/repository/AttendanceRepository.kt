@@ -24,8 +24,9 @@ class AttendanceRepository(
 ) {
 
     // Registra la entrada de hoy del usuario con sesión.
+    // capturedByUserId indica qué usuario realizó la captura (ej. el mismo empleado o una responsable/coordinadora).
     // No se manda status: el backend decide Late/Attended con la hora de entrada y la tolerancia.
-    suspend fun clockIn(): Attendance {
+    suspend fun clockIn(capturedByUserId: String? = null): Attendance {
         val user = UserPreferencesRepository.currentUser()
         val userId = user?.userId ?: "local_user"
         val shiftId = firstShiftId(userId, user?.shiftId)
@@ -35,10 +36,49 @@ class AttendanceRepository(
             shiftId = shiftId,
             attendanceDate = LocalDate.now().toString(),
             checkIn = Instant.now().toString(),
+            capturedBy = capturedByUserId ?: user?.userId ?: "local_user",
         )
         // Se guarda primero en el telefono: si no hay internet queda Pending y se reintenta despues.
         dao.upsert(attendance.toEntity())
         return sync(attendance, conflictMeansSynced = false).also { dao.upsert(it.toEntity()) }
+    }
+
+    // Obtiene los registros de asistencia del usuario actual desde la API y Room (Offline-first).
+    suspend fun getMyAttendanceRecords(): List<Attendance> {
+        val user = UserPreferencesRepository.currentUser()
+        val userId = user?.userId ?: "local_user"
+        try {
+            val remoteList = api.getUserAttendance(userId)
+            remoteList.forEach { remote ->
+                val status = remote.status?.let { s ->
+                    mx.tec.sonrisas.asistencia.data.model.AttendanceApiStatus.entries.find {
+                        it.apiValue.equals(s, ignoreCase = true)
+                    }
+                }
+                val attendance = Attendance(
+                    userId = remote.userId,
+                    shiftId = remote.shiftId,
+                    attendanceDate = remote.attendanceDate,
+                    uuid = remote.uuid,
+                    checkIn = remote.checkIn,
+                    status = status,
+                    notes = remote.notes,
+                    syncState = SyncState.Synced,
+                    capturedBy = remote.registeredBy,
+                )
+                dao.upsert(attendance.toEntity())
+            }
+        } catch (ignored: IOException) {
+            // Sin conexion -> usar cache local de Room
+        } catch (ignored: HttpException) {
+            // Error de servidor -> usar cache local de Room
+        }
+        return dao.getForUser(userId).map { it.toModel() }
+    }
+
+    // Obtiene todos los registros de asistencia almacenados localmente.
+    suspend fun getAllAttendanceRecords(): List<Attendance> {
+        return dao.getAll().map { it.toModel() }
     }
 
     // Reintenta los registros Pending guardados en el telefono. Aqui un 409 cuenta como Synced:
@@ -61,6 +101,7 @@ class AttendanceRepository(
             status = attendance.status?.apiValue,
             notes = attendance.notes,
             uuid = attendance.uuid,
+            capturedBy = attendance.capturedBy,
         )
         return try {
             val response = api.createAttendance(body)

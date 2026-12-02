@@ -15,6 +15,9 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
+import mx.tec.sonrisas.asistencia.data.model.AttendanceApiStatus
+import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.WeekDay
@@ -152,10 +155,36 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
 
     pushComposable(ManagementRoutes.TODAY_LIST) {
         var filter by remember { mutableStateOf(TodayListFilter.Attendance) }
+        var entries by remember { mutableStateOf(TodayEntries) }
+        val repository = remember { AttendanceRepository() }
+
+        LaunchedEffect(Unit) {
+            val list = repository.getAllAttendanceRecords()
+            if (list.isNotEmpty()) {
+                val user = UserPreferencesRepository.currentUser()
+                val name = if (user != null) "${user.name} ${user.lastname}".trim() else "Colaborador"
+                val mapped = list.map { item ->
+                    val status = when (item.status) {
+                        AttendanceApiStatus.Late -> AttendanceStatus.MinorDelay
+                        AttendanceApiStatus.Absent -> AttendanceStatus.Absent
+                        else -> AttendanceStatus.OnTime
+                    }
+                    val checkInTime = item.checkIn?.takeLast(8)?.take(5) ?: "7:55"
+                    TodayAttendanceEntry(
+                        name = name,
+                        area = "Lactantes",
+                        clockInTime = checkInTime,
+                        status = status,
+                    )
+                }
+                entries = mapped + TodayEntries
+            }
+        }
+
         TodayAttendanceScreen(
             dateLabel = "Jueves 8 de octubre",
             facilityName = "Arcoíris",
-            entries = TodayEntries,
+            entries = entries,
             selectedFilter = filter,
             onFilterSelected = { filter = it },
             onBackClick = back,

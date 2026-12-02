@@ -35,6 +35,19 @@ data class AttendanceRequestDto(
     val status: String?,
     val notes: String?,
     val uuid: String,
+    @SerializedName("captured_by") val capturedBy: String? = null,
 )
 
 data class ShiftDto(@SerializedName("shift_id") val shiftId: String)
+
+data class AttendanceRemoteDto(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("shift_id") val shiftId: String,
+    @SerializedName("attendance_date") val attendanceDate: String,
+    @SerializedName("check_in") val checkIn: String?,
+    @SerializedName("check_out") val checkOut: String?,
+    val status: String?,
+    val notes: String?,
+    @SerializedName("registered_by") val registeredBy: String?,
+    val uuid: String,
+)

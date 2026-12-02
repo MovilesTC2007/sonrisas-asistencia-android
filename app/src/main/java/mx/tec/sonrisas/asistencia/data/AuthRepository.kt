@@ -3,6 +3,7 @@ package mx.tec.sonrisas.asistencia.data
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import mx.tec.sonrisas.asistencia.data.local.AttendanceLocal
 import mx.tec.sonrisas.asistencia.data.local.CachedUser
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
@@ -32,6 +33,7 @@ object AuthRepository {
         TokenStore.clear()
         TokenStore.consumeSessionExpired()
         UserPreferencesRepository.clear()
+        runCatching { AttendanceLocal.dao.deleteAll() }
     }
 
     fun hasSession(): Boolean = TokenStore.hasSession()

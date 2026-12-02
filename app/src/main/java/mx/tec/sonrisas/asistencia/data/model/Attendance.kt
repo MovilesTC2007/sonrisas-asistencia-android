@@ -20,4 +20,5 @@ data class Attendance(
     val status: AttendanceApiStatus? = null,
     val notes: String? = null,
     val syncState: SyncState = SyncState.Pending,
+    val capturedBy: String? = null,
 )

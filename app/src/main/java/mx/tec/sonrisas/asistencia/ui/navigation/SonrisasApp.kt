@@ -39,13 +39,17 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
+import mx.tec.sonrisas.asistencia.data.model.AttendanceApiStatus
 import mx.tec.sonrisas.asistencia.data.model.SyncState
 import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
+import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBottomBar
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceConfirmationScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceScreen
+import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.DayRecord
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.MyAttendanceScreen
+import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.dateKey
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestType
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestsScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.ShiftStatus
@@ -277,7 +281,33 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
         }
 
         composable(SonrisasTab.Asistencias.route) {
-            MyAttendanceScreen()
+            val repository = remember { AttendanceRepository() }
+            var myRecords by remember { mutableStateOf<Map<Int, DayRecord>?>(null) }
+            LaunchedEffect(Unit) {
+                val list = repository.getMyAttendanceRecords()
+                if (list.isNotEmpty()) {
+                    val mapped = list.mapNotNull { item ->
+                        val parts = item.attendanceDate.split("-")
+                        if (parts.size == 3) {
+                            val year = parts[0].toIntOrNull()
+                            val month = parts[1].toIntOrNull()
+                            val day = parts[2].toIntOrNull()
+                            if (year != null && month != null && day != null) {
+                                val key = dateKey(year, month, day)
+                                val status = when (item.status) {
+                                    AttendanceApiStatus.Late -> AttendanceStatus.MinorDelay
+                                    AttendanceApiStatus.Absent -> AttendanceStatus.Absent
+                                    else -> AttendanceStatus.OnTime
+                                }
+                                val checkInTime = item.checkIn?.takeLast(8)?.take(5) ?: "7:55"
+                                key to DayRecord(status, "Entrada $checkInTime")
+                            } else null
+                        } else null
+                    }.toMap()
+                    myRecords = mapped
+                }
+            }
+            MyAttendanceScreen(records = myRecords)
         }
 
         composable(SonrisasTab.Personal.route) { entry ->

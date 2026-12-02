@@ -65,9 +65,9 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 // el enum y textStyle se añadio a AttendanceStatus
 private val CalendarDayStyle = SonrisasTextStyle.Body.copy(fontSize = 16.sp, lineHeight = 20.sp)
 
-private data class DayRecord(val status: AttendanceStatus, val detail: String)
+data class DayRecord(val status: AttendanceStatus, val detail: String)
 
-private fun dateKey(year: Int, month: Int, day: Int) = year * 10_000 + month * 100 + day
+fun dateKey(year: Int, month: Int, day: Int) = year * 10_000 + month * 100 + day
 
 private val Today = dateKey(2026, 10, 8)
 
@@ -111,15 +111,17 @@ private fun daysInMonth(year: Int, month: Int): Int =
 fun MyAttendanceScreen(
     modifier: Modifier = Modifier,
     initialSelectedDay: Int = 8,
+    records: Map<Int, DayRecord>? = null,
 ) {
     var year by rememberSaveable { mutableIntStateOf(2026) }
     var month by rememberSaveable { mutableIntStateOf(10) }
     var selectedDate by rememberSaveable { mutableIntStateOf(dateKey(2026, 10, initialSelectedDay)) }
 
-    // Resumen del mes mostrado. "Asistencias" cuenta los días con entrada (a tiempo + retardo).
-    // para este punto solo utilizar el remember y no rememberSaveable nos evita volver a filtrar los registros cuando se cambia en la recomposición
-    val monthRecords = remember(year, month) {
-        SampleRecords.filterKeys { it / 100 == year * 100 + month }.values
+    val activeRecords = remember(records) {
+        if (records.isNullOrEmpty()) SampleRecords else SampleRecords + records
+    }
+    val monthRecords = remember(year, month, activeRecords) {
+        activeRecords.filterKeys { it / 100 == year * 100 + month }.values
     }
     // en si solamente hay dos tipos de retardos(como el que ella hizo conmigo cuando dijo que fue mi culpa)
     val delays = monthRecords.count {
