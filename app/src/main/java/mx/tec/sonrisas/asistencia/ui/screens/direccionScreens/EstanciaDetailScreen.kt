@@ -47,6 +47,7 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatusChip
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.components.coverageLevel
+import mx.tec.sonrisas.asistencia.ui.components.formatCount
 import mx.tec.sonrisas.asistencia.ui.theme.AccentGreen
 import mx.tec.sonrisas.asistencia.ui.theme.AccentOrange
 import mx.tec.sonrisas.asistencia.ui.theme.AccentRed
@@ -173,15 +174,24 @@ fun EstanciaDetailScreen(
             AttendanceIsland(estancia = estancia)
 
             Spacer(Modifier.height(Spacing.xxl))
-            SectionTitle(text = "Cobertura por área")
+            SectionTitle(text = "Cobertura por área hoy")
             Spacer(Modifier.height(Spacing.sm))
             CoverageCard(areas = estancia.areas)
 
             Spacer(Modifier.height(Spacing.xxl))
-            SectionTitle(text = "Personal")
+            SectionTitle(text = "Personal con turno hoy")
             Spacer(Modifier.height(Spacing.sm))
-            SonrisasListCard(items = estancia.people) { person ->
-                PersonRow(person = person, onClick = { onPersonClick(person.id) })
+            if (estancia.people.isEmpty()) {
+                Text(
+                    text = "Nadie tiene turno hoy en esta estancia.",
+                    style = SonrisasTextStyle.Body,
+                    color = InkSoft,
+                    modifier = Modifier.padding(horizontal = Spacing.xs),
+                )
+            } else {
+                SonrisasListCard(items = estancia.people) { person ->
+                    PersonRow(person = person, onClick = { onPersonClick(person.id) })
+                }
             }
 
             Spacer(Modifier.height(Spacing.xxl))
@@ -225,7 +235,7 @@ private fun AttendanceIsland(estancia: EstanciaDetail) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "${estancia.present} de ${estancia.total} presentes",
+                text = "${formatCount(estancia.present)} de ${formatCount(estancia.total)} presentes hoy",
                 style = SonrisasTextStyle.Display,
                 color = SurfaceWhite,
                 modifier = Modifier.weight(1f),

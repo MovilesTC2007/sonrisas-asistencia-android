@@ -46,6 +46,7 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTintedButton
+import mx.tec.sonrisas.asistencia.ui.components.formatCount
 import mx.tec.sonrisas.asistencia.ui.theme.AccentGreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
@@ -81,6 +82,7 @@ fun ManagementDashboardScreen(
     totalEstancias: Int,
     weeklyAbsenteeism: List<WeekdayAbsenteeism>,
     modifier: Modifier = Modifier,
+    weekLabel: String = "",
     onAlertClick: () -> Unit = {},
     onEstanciaClick: (String) -> Unit = {},
     onViewAllClick: () -> Unit = {},
@@ -142,6 +144,7 @@ fun ManagementDashboardScreen(
                     label = item.name,
                     presentCount = item.presentCount,
                     requiredCount = item.requiredCount,
+                    level = item.level,
                     modifier = Modifier.clickable(
                         onClickLabel = "Abrir ${item.name}",
                         onClick = { onEstanciaClick(item.id) },
@@ -150,7 +153,7 @@ fun ManagementDashboardScreen(
             }
             Spacer(Modifier.height(Spacing.md))
             SonrisasTintedButton(
-                text = "Ver las $totalEstancias",
+                text = "Ver las ${formatCount(totalEstancias)} estancias",
                 onClick = onViewAllClick,
             )
             Spacer(Modifier.height(Spacing.md))
@@ -161,11 +164,18 @@ fun ManagementDashboardScreen(
             )
             Spacer(Modifier.height(Spacing.xxl))
             Text(
-                text = "Ausentismo promedio semanal",
+                text = "Ausentismo de esta semana",
                 style = SonrisasTextStyle.Title,
                 color = InkPrimary,
                 modifier = Modifier.semantics { heading() },
             )
+            if (weekLabel.isNotEmpty()) {
+                Text(
+                    text = "$weekLabel · % de faltas por día",
+                    style = SonrisasTextStyle.Caption,
+                    color = InkSoft,
+                )
+            }
             Spacer(Modifier.height(Spacing.lg))
             WeeklyAbsenteeismChart(data = weeklyAbsenteeism)
             Spacer(Modifier.height(Spacing.xxl))

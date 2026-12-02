@@ -74,6 +74,7 @@ private val sampleStats = StatisticsSummary(
     minorDelayCount = 15,
     majorDelayCount = 8,
     absentCount = 38,
+    coveragePercent = 92,
 )
 
 private val sampleRanking = listOf(
@@ -96,19 +97,25 @@ private val sampleAlerts = listOf(
 )
 
 @Composable
-private fun ExportPreviewContent(canDownload: Boolean, hasError: Boolean) {
+private fun ExportPreviewContent(status: ExportStatus) {
     ExportContent(
         reportType = ReportType.Turnover,
         onReportTypeChange = {},
-        estancia = "Todas (62)",
-        estanciaOptions = listOf("Todas (62)", "Arcoíris", "Los Girasoles"),
+        estancia = "Todas las estancias",
+        estanciaOptions = listOf("Todas las estancias", "Arcoíris", "Los Girasoles"),
         onEstanciaChange = {},
         period = ReportPeriod.Month,
         onPeriodChange = {},
+        rangeLabel = "Noviembre 2026",
+        onPrevious = {},
+        onNext = null,
+        customFromLabel = "1 nov 2026",
+        customToLabel = "30 nov 2026",
+        onCustomFromClick = {},
+        onCustomToClick = {},
         format = ReportFormat.Pdf,
         onFormatChange = {},
-        canDownload = canDownload,
-        hasError = hasError,
+        status = status,
         onDownloadClick = {},
     )
 }
@@ -119,6 +126,7 @@ private fun ReportsStatisticsPreview() {
     SonrisasAsistenciasTheme {
         ReportsScreen(view = ReportsView.Statistics, onViewChange = {}) {
             StatisticsContent(
+                rangeLabel = "Miércoles 2 de diciembre",
                 period = StatsPeriod.Today,
                 onPeriodChange = {},
                 stats = sampleStats,
@@ -135,17 +143,17 @@ private fun ReportsStatisticsPreview() {
 private fun ReportsExportPreview() {
     SonrisasAsistenciasTheme {
         ReportsScreen(view = ReportsView.Export, onViewChange = {}) {
-            ExportPreviewContent(canDownload = true, hasError = false)
+            ExportPreviewContent(ExportStatus.Idle)
         }
     }
 }
 
-@Preview(name = "Reportes · Exportar sin conexión", showBackground = true, widthDp = 360, heightDp = 900)
+@Preview(name = "Reportes · Reporte guardado", showBackground = true, widthDp = 360, heightDp = 900)
 @Composable
 private fun ReportsExportOfflinePreview() {
     SonrisasAsistenciasTheme {
         ReportsScreen(view = ReportsView.Export, onViewChange = {}, offlineSince = "7:40") {
-            ExportPreviewContent(canDownload = false, hasError = false)
+            ExportPreviewContent(ExportStatus.Saved("reporte-rotacion.pdf", inDownloads = true))
         }
     }
 }
@@ -155,7 +163,7 @@ private fun ReportsExportOfflinePreview() {
 private fun ReportsExportErrorPreview() {
     SonrisasAsistenciasTheme {
         ReportsScreen(view = ReportsView.Export, onViewChange = {}) {
-            ExportPreviewContent(canDownload = true, hasError = true)
+            ExportPreviewContent(ExportStatus.Failed("No se pudo conectar con el servidor"))
         }
     }
 }

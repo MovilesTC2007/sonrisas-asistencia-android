@@ -93,6 +93,7 @@ object SonrisasRoutes {
     const val PERSON_ID_ARG = "personId"
     const val PERSON_DETAIL = "estancias/persona/{personId}"
     const val DIRECCION_PROFILE = "direccion/perfil"
+    const val DIRECCION_PRIVACY = "direccion/perfil/privacidad"
     const val RESPONSABLE_NAME_ARG = "nombre"
     const val RESPONSABLE_ESTANCIA_ARG = "estancia"
     const val NEW_RESPONSABLE = "direccion/nuevo-responsable"
@@ -104,7 +105,7 @@ object SonrisasRoutes {
     fun historyList(estanciaId: String? = null) =
         if (estanciaId == null) "historial/lista" else "historial/lista?estanciaId=$estanciaId"
 
-    fun historyEvent(eventId: Int) = "historial/evento/$eventId"
+    fun historyEvent(eventId: String) = "historial/evento/$eventId"
 
     fun personDetail(personId: String) = "estancias/persona/$personId"
 

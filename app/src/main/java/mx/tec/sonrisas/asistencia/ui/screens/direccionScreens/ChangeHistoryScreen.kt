@@ -74,19 +74,19 @@ enum class ChangeKind(val label: String, val icon: ImageVector) {
     Access("Accesos de Dirección", Icons.Outlined.VpnKey),
 }
 
-enum class HistoryPeriod(val label: String, val maxDaysAgo: Int) {
-    Today("Hoy", 0),
-    Week("Esta semana", 6),
-    Month("Este mes", 30),
+// El periodo lo filtra el backend (?period=); aquí solo se elige.
+enum class HistoryPeriod(val label: String) {
+    Today("Hoy"),
+    Week("Últimos 7 días"),
+    Month("Últimos 31 días"),
 }
 
 data class ChangeEvent(
-    val id: Int,
+    val id: String,
     val kind: ChangeKind,
     val description: String,
     val estancia: String?,
     val time: String,
-    val daysAgo: Int,
     val actor: String,
     val oldValue: String? = null,
     val newValue: String? = null,
@@ -94,15 +94,14 @@ data class ChangeEvent(
     val device: String? = null,
 )
 
+// Filtros de la pantalla sobre lo que ya llegó del backend (estancia y tipo).
 // Los eventos de acceso no pertenecen a una estancia: solo salen con "Todas las estancias".
 fun filterChanges(
     events: List<ChangeEvent>,
     estancia: String,
-    period: HistoryPeriod,
     kind: ChangeKind?,
 ): List<ChangeEvent> = events.filter { event ->
     (estancia == ALL_ESTANCIAS || event.estancia == estancia) &&
-        event.daysAgo <= period.maxDaysAgo &&
         (kind == null || event.kind == kind)
 }
 
@@ -119,7 +118,7 @@ fun ChangeHistoryScreen(
     onKindChange: (ChangeKind?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onEventClick: (Int) -> Unit = {},
+    onEventClick: (String) -> Unit = {},
     onReportsClick: () -> Unit = {},
 ) {
     val kindOptions = listOf(ALL_KINDS) + ChangeKind.entries.map { it.label }
@@ -226,7 +225,7 @@ private fun MenuFilterChip(
 @Composable
 private fun ChangeLogCard(
     events: List<ChangeEvent>,
-    onEventClick: (Int) -> Unit,
+    onEventClick: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -292,30 +291,27 @@ private fun ChangeLogRow(
 
 private val sampleEvents = listOf(
     ChangeEvent(
-        id = 1,
+        id = "1",
         kind = ChangeKind.Correction,
         description = "Elena Ruiz corrigió la salida de Carmen López",
         estancia = "Arcoíris",
         time = "hoy 9:14",
-        daysAgo = 0,
         actor = "Elena Ruiz",
     ),
     ChangeEvent(
-        id = 2,
+        id = "2",
         kind = ChangeKind.Removal,
         description = "Mónica Salinas dio de baja a Laura Ortiz",
         estancia = "Los Girasoles",
         time = "ayer 17:20",
-        daysAgo = 1,
         actor = "Mónica Salinas",
     ),
     ChangeEvent(
-        id = 3,
+        id = "3",
         kind = ChangeKind.Access,
         description = "Patricia Gómez inició sesión",
         estancia = null,
         time = "hoy 7:30",
-        daysAgo = 0,
         actor = "Patricia Gómez",
     ),
 )

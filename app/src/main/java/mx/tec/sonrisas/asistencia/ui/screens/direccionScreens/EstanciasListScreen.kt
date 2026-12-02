@@ -54,6 +54,8 @@ data class EstanciaListItem(
     val presentCount: Int,
     val requiredCount: Int,
     val level: CoverageLevel = coverageLevel(presentCount, requiredCount),
+    // Solo en el ranking de Reportes: % de asistencia calculado por el backend.
+    val percent: Int? = null,
 )
 
 enum class EstanciaFilter(val label: String) {

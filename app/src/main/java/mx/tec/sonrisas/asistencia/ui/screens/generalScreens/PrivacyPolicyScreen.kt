@@ -58,6 +58,7 @@ fun PrivacyPolicyScreen(
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
     onContinueClick: () -> Unit = {},
+    showAcceptance: Boolean = true,
 ) {
     val scrollState = rememberScrollState()
 
@@ -87,29 +88,33 @@ fun PrivacyPolicyScreen(
                 color = InkFaint,
                 modifier = Modifier.alpha(if (scrollState.canScrollForward) 1f else 0f),
             )
-            Spacer(Modifier.height(Spacing.md))
-            AcceptanceRow(
-                accepted = accepted,
-                onAcceptedChange = onAcceptedChange,
-            )
+            if (showAcceptance) {
+                Spacer(Modifier.height(Spacing.md))
+                AcceptanceRow(
+                    accepted = accepted,
+                    onAcceptedChange = onAcceptedChange,
+                )
+            }
             Spacer(Modifier.height(Spacing.xl))
         }
-        SonrisasPrimaryButton(
-            text = "Aceptar y continuar",
-            onClick = onContinueClick,
-            enabled = accepted,
-        )
-        Spacer(Modifier.height(Spacing.md))
-        Text(
-            text = "Necesitas aceptarlo para crear tu cuenta.",
-            style = SonrisasTextStyle.Body,
-            color = InkFaint,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(if (accepted) 0f else 1f),
-        )
-        Spacer(Modifier.height(Spacing.xxl))
+        if (showAcceptance){
+            SonrisasPrimaryButton(
+                text = "Aceptar y continuar",
+                onClick = onContinueClick,
+                enabled = accepted,
+            )
+            Spacer(Modifier.height(Spacing.md))
+            Text(
+                text = "Necesitas aceptarlo para crear tu cuenta.",
+                style = SonrisasTextStyle.Body,
+                color = InkFaint,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (accepted) 0f else 1f),
+            )
+            Spacer(Modifier.height(Spacing.xxl))
+        }
     }
 }
 
@@ -191,7 +196,7 @@ private fun PrivacyPolicyCard(
     }
 }
 
-private val samplePrivacySections = listOf(
+val samplePrivacySections = listOf(
     PrivacySection(
         title = "Quién usa tus datos",
         body = "Fundación Estancias Infantiles Sonrisas de Cristal A.C. es responsable de tus datos personales.",

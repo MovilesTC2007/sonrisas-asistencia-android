@@ -19,7 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Lock
+// import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,7 +66,7 @@ private data class DireccionProfileAction(
 fun DireccionProfileScreen(
     profile: DireccionProfile,
     modifier: Modifier = Modifier,
-    onChangePasswordClick: () -> Unit = {},
+    // onChangePasswordClick: () -> Unit = {},
     onPrivacyNoticeClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
 ) {
@@ -76,7 +76,7 @@ fun DireccionProfileScreen(
         ProfileInfo("Permisos", "Solo lectura"),
     )
     val actions = listOf(
-        DireccionProfileAction(Icons.Outlined.Lock, "Cambiar contraseña", onClick = onChangePasswordClick),
+        // DireccionProfileAction(Icons.Outlined.Lock, "Cambiar contraseña", onClick = onChangePasswordClick),
         DireccionProfileAction(Icons.Outlined.Description, "Aviso de privacidad", onClick = onPrivacyNoticeClick),
     )
 

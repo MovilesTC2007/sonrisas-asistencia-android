@@ -35,6 +35,7 @@ data class CoverageItemDto(
     val present: Int,
     val required: Int,
     val level: String, // "complete" | "partial" | "critical"
+    val percent: Int? = null, // solo en el ranking: % de asistencia ya calculado (tope 100)
 )
 
 data class DaycareListDto(val total: Int, val items: List<CoverageItemDto>)
@@ -57,8 +58,16 @@ data class OverviewDto(
 
 data class StayAlertDto(val id: String, val daycare: String, val level: String, val message: String)
 
+// present/expected y los conteos son personas-dia del periodo (en "today" = personas).
+// avg_* = promedio por dia con turnos; chart = Lun-Vie (today/week) o Sem 1..N (month).
 data class StatisticsDto(
     val period: String,
+    val from: String, // "2026-11-30"
+    val to: String,
+    val days: Int,
+    @SerializedName("avg_present") val avgPresent: Int,
+    @SerializedName("avg_expected") val avgExpected: Int,
+    @SerializedName("coverage_percent") val coveragePercent: Int,
     val present: Int,
     val expected: Int,
     @SerializedName("on_time") val onTime: Int,
@@ -68,7 +77,7 @@ data class StatisticsDto(
     val pending: Int,
     val ranking: List<CoverageItemDto>,
     val alerts: List<StayAlertDto>,
-    @SerializedName("weekly_absenteeism") val weeklyAbsenteeism: List<WeekdayAbsenceDto>,
+    val chart: List<WeekdayAbsenceDto>,
 )
 
 data class AreaCoverageDto(val area: String, val present: Int, val required: Int, val level: String)

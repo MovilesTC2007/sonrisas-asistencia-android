@@ -38,8 +38,10 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasListCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasPeriodNavigator
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasSegmentedControl
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatCard
+import mx.tec.sonrisas.asistencia.ui.components.formatCount
 import mx.tec.sonrisas.asistencia.ui.theme.AccentRed
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
 import mx.tec.sonrisas.asistencia.ui.theme.InkFaint
@@ -63,10 +65,12 @@ enum class StatsPeriod(
     val attendanceTitle: String,
 ) {
     Today("Hoy", "Cobertura de hoy", "Asistencia de hoy"),
-    Week("Semana", "Cobertura de la semana", "Asistencia de la semana"),
-    Month("Mes", "Cobertura del mes", "Asistencia del mes"),
+    Week("Semana", "Cobertura de la semana", "Registros de la semana"),
+    Month("Mes", "Cobertura del mes", "Registros del mes"),
 }
 
+// Los conteos son personas-día del periodo (en "Hoy" equivalen a personas).
+// avgPresent/avgExpected = promedio por día con turnos; coveragePercent ya viene calculado del backend.
 data class StatisticsSummary(
     val presentCount: Int,
     val expectedCount: Int,
@@ -74,6 +78,10 @@ data class StatisticsSummary(
     val minorDelayCount: Int,
     val majorDelayCount: Int,
     val absentCount: Int,
+    val coveragePercent: Int,
+    val avgPresent: Int = presentCount,
+    val avgExpected: Int = expectedCount,
+    val days: Int = 1,
 )
 
 private data class AttendanceSlice(
@@ -81,6 +89,8 @@ private data class AttendanceSlice(
     val color: Color,
 )
 
+// rangeLabel: "Miércoles 2 de diciembre", "30 nov – 6 dic" o "Noviembre 2026".
+// onPrevious/onNext mueven la semana o el mes (null = deshabilitado; en "Hoy" no se muestran).
 @Composable
 fun StatisticsContent(
     period: StatsPeriod,
@@ -90,11 +100,12 @@ fun StatisticsContent(
     ranking: List<EstanciaListItem>,
     alerts: List<StayAlert>,
     modifier: Modifier = Modifier,
+    rangeLabel: String = "",
+    chartTitle: String = "Ausentismo por día",
+    onPrevious: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
     onEstanciaClick: (String) -> Unit = {},
 ) {
-    val coverageFraction =
-        if (stats.expectedCount > 0) stats.presentCount.toFloat() / stats.expectedCount else 0f
-
     Column(modifier = modifier) {
         SonrisasSegmentedControl(
             options = StatsPeriod.entries,
@@ -102,11 +113,38 @@ fun StatisticsContent(
             onSelect = onPeriodChange,
             label = { it.label },
         )
+        Spacer(Modifier.height(Spacing.md))
+        if (period == StatsPeriod.Today) {
+            Text(
+                text = rangeLabel,
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+                modifier = Modifier.padding(horizontal = Spacing.xs),
+            )
+        } else {
+            SonrisasPeriodNavigator(
+                label = rangeLabel,
+                onPrevious = onPrevious,
+                onNext = onNext,
+                previousDescription = if (period == StatsPeriod.Week) "Semana anterior" else "Mes anterior",
+                nextDescription = if (period == StatsPeriod.Week) "Semana siguiente" else "Mes siguiente",
+            )
+        }
         Spacer(Modifier.height(Spacing.lg))
         CoverageSummaryCard(
             title = period.coverageTitle,
-            fraction = coverageFraction,
-            presentCount = stats.presentCount,
+            percent = stats.coveragePercent,
+            primaryLine = if (period == StatsPeriod.Today) {
+                "${formatCount(stats.presentCount)} de ${formatCount(stats.expectedCount)} presentes"
+            } else {
+                "${formatCount(stats.avgPresent)} de ${formatCount(stats.avgExpected)} por día en promedio"
+            },
+            secondaryLine = if (period == StatsPeriod.Today) {
+                null
+            } else {
+                val dayWord = if (stats.days == 1) "día" else "días"
+                "${formatCount(stats.presentCount)} de ${formatCount(stats.expectedCount)} asistencias en ${stats.days} $dayWord"
+            },
             expectedCount = stats.expectedCount,
             slices = listOf(
                 AttendanceSlice(stats.onTimeCount, AttendanceStatus.OnTime.accent),
@@ -117,6 +155,14 @@ fun StatisticsContent(
         )
         Spacer(Modifier.height(Spacing.xxl))
         StatsSectionTitle(text = period.attendanceTitle)
+        if (period != StatsPeriod.Today) {
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = "Cada persona cuenta una vez por cada día que tuvo turno.",
+                style = SonrisasTextStyle.Caption,
+                color = InkSoft,
+            )
+        }
         Spacer(Modifier.height(Spacing.md))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -154,12 +200,12 @@ fun StatisticsContent(
             )
         }
         Spacer(Modifier.height(Spacing.xxl))
-        StatsSectionTitle(text = "Ausentismo por día")
+        StatsSectionTitle(text = chartTitle)
         Spacer(Modifier.height(Spacing.lg))
         WeeklyAbsenteeismChart(data = trend)
         if (ranking.isNotEmpty()) {
             Spacer(Modifier.height(Spacing.xxl))
-            StatsSectionTitle(text = "Ranking de asistencia")
+            StatsSectionTitle(text = "Estancias con mejor asistencia")
             Spacer(Modifier.height(Spacing.md))
             SonrisasListCard(items = ranking.withIndex().toList()) { (index, item) ->
                 RankingRow(
@@ -169,10 +215,16 @@ fun StatisticsContent(
                 )
             }
         }
-        if (alerts.isNotEmpty()) {
-            Spacer(Modifier.height(Spacing.xxl))
-            StatsSectionTitle(text = "Estancias con alertas")
-            Spacer(Modifier.height(Spacing.md))
+        Spacer(Modifier.height(Spacing.xxl))
+        StatsSectionTitle(text = "Estancias con alertas")
+        Spacer(Modifier.height(Spacing.md))
+        if (alerts.isEmpty()) {
+            Text(
+                text = "Ninguna estancia tuvo personal insuficiente en este periodo.",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+            )
+        } else {
             SonrisasListCard(items = alerts) { alert ->
                 StayAlertRow(alert = alert)
             }
@@ -193,13 +245,14 @@ private fun StatsSectionTitle(text: String) {
 @Composable
 private fun CoverageSummaryCard(
     title: String,
-    fraction: Float,
-    presentCount: Int,
+    percent: Int,
+    primaryLine: String,
+    secondaryLine: String?,
     expectedCount: Int,
     slices: List<AttendanceSlice>,
     modifier: Modifier = Modifier,
 ) {
-    val percent = (fraction * 100).roundToInt()
+    val fraction = percent / 100f
 
     Row(
         modifier = modifier
@@ -222,10 +275,18 @@ private fun CoverageSummaryCard(
                 color = BrandPurple,
             )
             Text(
-                text = "$presentCount de $expectedCount presentes",
+                text = primaryLine,
                 style = SonrisasTextStyle.Body,
                 color = InkSoft,
             )
+            if (secondaryLine != null) {
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = secondaryLine,
+                    style = SonrisasTextStyle.Caption,
+                    color = InkSoft,
+                )
+            }
         }
         CoverageDonut(
             fraction = fraction,
@@ -315,8 +376,8 @@ private fun RankingRow(
     item: EstanciaListItem,
     onClick: () -> Unit,
 ) {
-    val percent =
-        if (item.requiredCount > 0) (item.presentCount * 100f / item.requiredCount).roundToInt() else 0
+    // El porcentaje ya viene calculado por el backend; si falta (previews), se muestra presentes/requeridos.
+    val value = item.percent?.let { "$it %" } ?: "${formatCount(item.presentCount)}/${formatCount(item.requiredCount)}"
 
     Row(
         modifier = Modifier
@@ -342,7 +403,7 @@ private fun RankingRow(
         )
         Spacer(Modifier.width(Spacing.sm))
         Text(
-            text = "$percent %",
+            text = value,
             style = SonrisasTextStyle.Body,
             color = InkSoft,
         )
