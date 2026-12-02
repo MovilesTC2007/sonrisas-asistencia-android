@@ -14,7 +14,6 @@ import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.remote.AreaCreateDto
 import mx.tec.sonrisas.asistencia.data.remote.AreaUpdateDto
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceUpdateDto
-import mx.tec.sonrisas.asistencia.data.remote.DaycareDashboardRowDto
 import mx.tec.sonrisas.asistencia.data.remote.InvitationRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.PersonnelHistoryRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.RequestResolveDto
@@ -145,6 +144,11 @@ data class ManagerRequestRecord(
     val notes: String,
 )
 
+// OptionalUnit: cada `Unit` final es necesario para que `request<T>` infiera
+// Result<Unit> en vez de Result<del tipo que regresa la llamada al API>; quitarlo
+// rompe la compilacion (probado). LargeClass/TooManyFunctions: un metodo por
+// accion de personal/turnos/areas/traslados que pide esta pantalla de Responsable.
+@Suppress("OptionalUnit", "LargeClass", "TooManyFunctions", "StringLiteralDuplication")
 object StaffRepository {
     private val api get() = RetrofitClient.api
     private val nonAssignablePositions = setOf("director", "encargado", "responsable", "dirección", "direccion")
@@ -288,8 +292,10 @@ object StaffRepository {
             val presentRows = scheduledRows.filter { !it.checkIn.isNullOrBlank() }
             val absentRows = scheduledRows.filter { row ->
                 row.checkIn.isNullOrBlank() &&
-                    (row.attendanceStatus.equals("Absent", ignoreCase = true) ||
-                        row.entryHour?.let { !now.isBefore(LocalTime.parse(it)) } == true)
+                    (
+                        row.attendanceStatus.equals("Absent", ignoreCase = true) ||
+                            row.entryHour?.let { !now.isBefore(LocalTime.parse(it)) } == true
+                        )
             }.distinctBy { it.userId }
 
             val coverage = staffingRows
@@ -518,6 +524,7 @@ object StaffRepository {
         }
     }
 
+    @Suppress("LongParameterList")
     suspend fun saveStaffEdits(
         userId: String,
         fullName: String,
@@ -798,6 +805,7 @@ object StaffRepository {
         }
     }
 
+    @Suppress("LongParameterList")
     private fun StaffShift.toRequest(
         userId: String,
         areaId: String = this.areaId,

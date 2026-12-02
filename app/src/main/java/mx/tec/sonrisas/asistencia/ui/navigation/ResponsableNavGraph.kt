@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // un Destination/composable por pantalla de Responsable.
+
 package mx.tec.sonrisas.asistencia.ui.navigation
 
 import android.net.Uri
@@ -11,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -26,7 +27,6 @@ import mx.tec.sonrisas.asistencia.data.StaffAttendanceCorrection
 import mx.tec.sonrisas.asistencia.data.StaffEditOptions
 import mx.tec.sonrisas.asistencia.data.StaffRepository
 import mx.tec.sonrisas.asistencia.data.StaffTransferOptions
-import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasDatePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.WeekDay
@@ -416,6 +416,7 @@ private enum class ShiftTimeField(val title: String) {
     Exit("Hora de salida"),
 }
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun AssignShiftDestination(staffId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
