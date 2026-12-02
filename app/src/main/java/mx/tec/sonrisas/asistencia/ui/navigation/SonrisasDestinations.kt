@@ -106,7 +106,7 @@ object SonrisasRoutes {
 
     fun historyEvent(eventId: Int) = "historial/evento/$eventId"
 
-    fun personDetail(personId: Int) = "estancias/persona/$personId"
+    fun personDetail(personId: String) = "estancias/persona/$personId"
 
     // armado ruta
     fun estanciasList(filter: String? = null) =

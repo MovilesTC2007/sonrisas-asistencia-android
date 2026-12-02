@@ -65,16 +65,19 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceLilac
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
+import kotlin.collections.forEachIndexed
+import kotlin.collections.lastIndex
 
-data class EstanciaAreaCoverage(val area: String, val present: Int, val expected: Int) {
-    val level: CoverageLevel
-        get() = coverageLevel(present, expected)
-}
-
+data class EstanciaAreaCoverage(
+    val area: String,
+    val present: Int,
+    val expected: Int,
+    val level: CoverageLevel = coverageLevel(present, expected),
+)
 data class MonthMetric(val value: String, val label: String)
 
 data class EstanciaPerson(
-    val id: Int,
+    val id: String,
     val name: String,
     val area: String,
     val clockIn: String?,
@@ -115,11 +118,11 @@ val SampleEstanciaDetail = EstanciaDetail(
         MonthMetric("9%", "Ausentismo"),
     ),
     people = listOf(
-        EstanciaPerson(1, "Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
-        EstanciaPerson(2, "Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay),
-        EstanciaPerson(3, "María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay),
-        EstanciaPerson(4, "Sofía Ramírez", "Maternales", null, AttendanceStatus.Absent),
-        EstanciaPerson(5, "Carmen López", "Apoyo", "6:58", AttendanceStatus.OnTime),
+        EstanciaPerson("1", "Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
+        EstanciaPerson("2", "Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay),
+        EstanciaPerson("3", "María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay),
+        EstanciaPerson("4", "Sofía Ramírez", "Maternales", null, AttendanceStatus.Absent),
+        EstanciaPerson("5", "Carmen López", "Apoyo", "6:58", AttendanceStatus.OnTime),
     ),
 )
 
@@ -147,7 +150,7 @@ fun EstanciaDetailScreen(
     estancia: EstanciaDetail,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onPersonClick: (Int) -> Unit = {},
+    onPersonClick: (String) -> Unit = {},
     onViewReportsClick: () -> Unit = {},
     onViewHistoryClick: () -> Unit = {},
 ) {

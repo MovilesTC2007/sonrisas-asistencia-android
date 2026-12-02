@@ -343,7 +343,7 @@ internal object MockData {
 
     fun changeEvent(id: Int): ChangeEvent? = changeEvents.firstOrNull { it.id == id }
 
-    fun personDetail(personId: Int): PersonDetail? =
+    fun personDetail(personId: String): PersonDetail? =
         SampleEstanciaDetail.people.firstOrNull { it.id == personId }?.let { person ->
             PersonDetail(
                 id = person.id,

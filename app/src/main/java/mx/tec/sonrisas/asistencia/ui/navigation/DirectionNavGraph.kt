@@ -123,13 +123,11 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
             route = SonrisasRoutes.ESTANCIA_DETAIL,
             arguments = listOf(navArgument(SonrisasRoutes.ESTANCIA_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
-            val estancia = entry.arguments
-                ?.getString(SonrisasRoutes.ESTANCIA_ID_ARG)
-                ?.let { MockData.estanciaDetail(it) }
+            val estanciaId = entry.arguments?.getString(SonrisasRoutes.ESTANCIA_ID_ARG).orEmpty()
+            val load = rememberLoad(estanciaId) { DireccionRepository.daycareSummary(estanciaId) }
 
-            if (estancia == null) {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            } else {
+            LoadStateContent(load) { summary ->
+                val estancia = remember(summary) { summary.toDetail() }
                 EstanciaDetailScreen(
                     estancia = estancia,
                     onBack = { entry.ifResumed { navController.popBackStack() } },
@@ -152,15 +150,13 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
 
         pushComposable(
             route = SonrisasRoutes.PERSON_DETAIL,
-            arguments = listOf(navArgument(SonrisasRoutes.PERSON_ID_ARG) { type = NavType.IntType }),
+            arguments = listOf(navArgument(SonrisasRoutes.PERSON_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
-            val person = entry.arguments
-                ?.getInt(SonrisasRoutes.PERSON_ID_ARG)
-                ?.let { MockData.personDetail(it) }
+            val personId = entry.arguments?.getString(SonrisasRoutes.PERSON_ID_ARG).orEmpty()
+            val load = rememberLoad(personId) { DireccionRepository.userSummary(personId) }
 
-            if (person == null) {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            } else {
+            LoadStateContent(load) { summary ->
+                val person = remember(summary) { summary.toDetail() }
                 PersonDetailScreen(
                     person = person,
                     onBack = { entry.ifResumed { navController.popBackStack() } },
@@ -290,15 +286,20 @@ private fun ReportsDestination(
         offlineSince = MockData.offlineSince,
     ) {
         when (view) {
-            ReportsView.Statistics -> StatisticsContent(
-                period = statsPeriod,
-                onPeriodChange = { statsPeriod = it },
-                stats = MockData.statistics(statsPeriod),
-                trend = MockData.weeklyAbsenteeism,
-                ranking = MockData.ranking,
-                alerts = MockData.stayAlerts,
-                onEstanciaClick = onEstanciaClick,
-            )
+            ReportsView.Statistics -> {
+                val load = rememberLoad(statsPeriod) { DireccionRepository.statistics(statsPeriod.apiValue()) }
+                LoadStateContent(load, embedded = true) { data ->
+                    StatisticsContent(
+                        period = statsPeriod,
+                        onPeriodChange = { statsPeriod = it },
+                        stats = remember(data) { data.toSummary() },
+                        trend = remember(data) { data.weeklyAbsenteeism.map { it.toModel() } },
+                        ranking = remember(data) { data.ranking.map { it.toListItem() } },
+                        alerts = remember(data) { data.alerts.map { it.toModel() } },
+                        onEstanciaClick = onEstanciaClick,
+                    )
+                }
+            }
 
             ReportsView.Export -> ExportContent(
                 reportType = reportType,

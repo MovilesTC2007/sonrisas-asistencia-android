@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -34,7 +35,7 @@ class LoadController<T>(val state: LoadState<T>, val isRefreshing: Boolean, val 
 fun <T> rememberLoad(key: Any? = null, load: suspend () -> Result<T>): LoadController<T> {
     var attempt by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
-    var state by remember(key) { mutableStateOf<LoadState<T>>(LoadState.Loading) }
+    var state by remember { mutableStateOf<LoadState<T>>(LoadState.Loading) }
 
     LaunchedEffect(key, attempt) {
         if (state is LoadState.Success) refreshing = true else state = LoadState.Loading
@@ -56,18 +57,22 @@ fun <T> rememberLoad(key: Any? = null, load: suspend () -> Result<T>): LoadContr
 fun <T> LoadStateContent(
     controller: LoadController<T>,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
+    val frame = if (embedded) {
+        modifier.fillMaxWidth().padding(vertical = Spacing.xxl)
+    } else {
+        modifier.fillMaxSize().background(BgCream).padding(Spacing.xl)
+    }
+
     when (val state = controller.state) {
-        LoadState.Loading -> Box(
-            modifier = modifier.fillMaxSize().background(BgCream),
-            contentAlignment = Alignment.Center,
-        ) {
+        LoadState.Loading -> Box(frame, contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = BrandPurple)
         }
 
         is LoadState.Error -> Column(
-            modifier = modifier.fillMaxSize().background(BgCream).padding(Spacing.xl),
+            modifier = frame,
             verticalArrangement = Arrangement.spacedBy(Spacing.lg, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

@@ -44,12 +44,12 @@ data class PersonRecord(
 )
 
 data class PersonDetail(
-    val id: Int,
+    val id: String,
     val name: String,
     val role: String,
     val estancia: String,
     val area: String,
-    val todayStatus: AttendanceStatus,
+    val todayStatus: AttendanceStatus?,
     val todayDetail: String,
     val month: String,
     val onTimeCount: Int,
@@ -85,11 +85,9 @@ fun PersonDetailScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            SonrisasStatusChip(
-                text = person.todayStatus.label,
-                tint = person.todayStatus.tint,
-                ink = person.todayStatus.ink,
-            )
+            person.todayStatus?.let { status ->
+                SonrisasStatusChip(text = status.label, tint = status.tint, ink = status.ink)
+            }
             Text(
                 text = "Hoy · ${person.todayDetail}",
                 style = SonrisasTextStyle.Body,
@@ -181,7 +179,7 @@ private fun PersonDetailScreenPreview() {
     SonrisasAsistenciasTheme {
         PersonDetailScreen(
             person = PersonDetail(
-                id = 2,
+                id = "2",
                 name = "Rosa Pérez",
                 role = "Maestra",
                 estancia = "Los Girasoles",
