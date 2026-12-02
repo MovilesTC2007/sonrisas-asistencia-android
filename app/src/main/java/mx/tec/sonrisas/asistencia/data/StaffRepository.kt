@@ -3,14 +3,21 @@ package mx.tec.sonrisas.asistencia.data
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
+import mx.tec.sonrisas.asistencia.data.remote.AreaCreateDto
+import mx.tec.sonrisas.asistencia.data.remote.AreaUpdateDto
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceUpdateDto
+import mx.tec.sonrisas.asistencia.data.remote.DaycareDashboardRowDto
 import mx.tec.sonrisas.asistencia.data.remote.InvitationRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.PersonnelHistoryRequestDto
+import mx.tec.sonrisas.asistencia.data.remote.RequestResolveDto
 import mx.tec.sonrisas.asistencia.data.remote.RetrofitClient
 import mx.tec.sonrisas.asistencia.data.remote.ShiftRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.StaffDto
@@ -47,7 +54,11 @@ data class StaffDetails(
 
 data class StaffAreaOption(val id: String, val name: String)
 
-data class StaffDaycareOption(val id: String, val name: String)
+data class StaffDaycareOption(
+    val id: String,
+    val name: String,
+    val selectionLabel: String = name,
+)
 
 data class StaffShift(
     val id: String,
@@ -83,6 +94,55 @@ data class StaffAttendanceCorrection(
     val notes: String?,
     val scheduledEntry: String,
     val scheduledExit: String,
+)
+
+data class ManagerProfileData(
+    val fullName: String,
+    val email: String,
+    val daycareName: String,
+    val staffCount: Int,
+)
+
+data class ManagerHomeAreaCoverage(
+    val areaId: String,
+    val areaName: String,
+    val presentCount: Int,
+    val requiredCount: Int,
+)
+
+data class ManagerHomeStaffingAlert(
+    val areaName: String,
+    val presentCount: Int,
+    val requiredCount: Int,
+    val missingPersonName: String?,
+)
+
+data class ManagerHomeData(
+    val managerName: String,
+    val daycareName: String,
+    val presentCount: Int,
+    val delayedCount: Int,
+    val absentCount: Int,
+    val coverage: List<ManagerHomeAreaCoverage>,
+    val pendingRequestsCount: Int,
+    val staffingAlert: ManagerHomeStaffingAlert?,
+)
+
+data class DaycareAreaRecord(
+    val id: String,
+    val name: String,
+    val minimumActiveStaff: Int,
+)
+
+data class ManagerRequestRecord(
+    val id: String,
+    val userId: String,
+    val personName: String,
+    val roleLabel: String,
+    val type: String,
+    val status: String,
+    val requestDate: String,
+    val notes: String,
 )
 
 object StaffRepository {
@@ -161,6 +221,7 @@ object StaffRepository {
                 .forEach { roleId ->
                     roles[roleId] = AuthRepository.apiCall { api.getRole(roleId) }.description
                 }
+
             val positions = mutableMapOf<String, String>()
             people.mapNotNull { it.person.positionId?.takeIf(String::isNotBlank) }
                 .distinct()
@@ -189,6 +250,215 @@ object StaffRepository {
         }
     }
 
+    suspend fun getManagerProfile(): Result<ManagerProfileData> = withContext(Dispatchers.IO) {
+        request {
+            val user = AuthRepository.apiCall { RetrofitClient.api.getCurrentUser() }
+            val daycare = AuthRepository.apiCall { RetrofitClient.api.getDaycare(user.daycareId) }
+            val staffCount = getDirectory().getOrThrow().size
+
+            ManagerProfileData(
+                fullName = "${user.name} ${user.lastname}".trim(),
+                email = user.email,
+                daycareName = daycare.name,
+                staffCount = staffCount,
+            )
+        }
+    }
+
+    suspend fun getManagerHomeData(): Result<ManagerHomeData> = withContext(Dispatchers.IO) {
+        request {
+            val user = AuthRepository.apiCall { api.getCurrentUser() }
+            require(user.daycareId.isNotBlank()) { "La sesión no tiene una estancia asociada." }
+
+            val zoneId = ZoneId.of("America/Monterrey")
+            val today = LocalDate.now(zoneId)
+            val now = LocalTime.now(zoneId)
+            val (daycare, staffingRows, requests) = coroutineScope {
+                val daycare = async { AuthRepository.apiCall { api.getDaycare(user.daycareId) } }
+                val staffing = async {
+                    AuthRepository.apiCall {
+                        api.getDaycareDashboard(user.daycareId, today.toString())
+                    }
+                }
+                val requests = async { getManagerRequests().getOrThrow() }
+                Triple(daycare.await(), staffing.await(), requests.await())
+            }
+
+            val scheduledRows = staffingRows.filter { !it.userId.isNullOrBlank() }
+            val presentRows = scheduledRows.filter { !it.checkIn.isNullOrBlank() }
+            val absentRows = scheduledRows.filter { row ->
+                row.checkIn.isNullOrBlank() &&
+                    (row.attendanceStatus.equals("Absent", ignoreCase = true) ||
+                        row.entryHour?.let { !now.isBefore(LocalTime.parse(it)) } == true)
+            }.distinctBy { it.userId }
+
+            val coverage = staffingRows
+                .groupBy { it.areaId }
+                .values
+                .map { areaRows ->
+                    val area = areaRows.first()
+                    ManagerHomeAreaCoverage(
+                        areaId = area.areaId,
+                        areaName = area.areaName,
+                        presentCount = areaRows
+                            .filter { !it.userId.isNullOrBlank() && !it.checkIn.isNullOrBlank() }
+                            .distinctBy { it.userId }
+                            .size,
+                        requiredCount = area.minimumActiveStaff,
+                    )
+                }
+                .sortedBy { it.areaName }
+
+            val alert = coverage.firstOrNull {
+                it.requiredCount > 0 && it.presentCount < it.requiredCount
+            }?.let { area ->
+                val absentPerson = staffingRows.firstOrNull { row ->
+                    row.areaId == area.areaId &&
+                        !row.userId.isNullOrBlank() &&
+                        row.checkIn.isNullOrBlank() &&
+                        row.entryHour?.let { !now.isBefore(LocalTime.parse(it)) } == true
+                }
+                ManagerHomeStaffingAlert(
+                    areaName = area.areaName,
+                    presentCount = area.presentCount,
+                    requiredCount = area.requiredCount,
+                    missingPersonName = absentPerson?.let {
+                        "${it.userName.orEmpty()} ${it.userLastname.orEmpty()}".trim()
+                            .takeIf(String::isNotBlank)
+                    },
+                )
+            }
+
+            ManagerHomeData(
+                managerName = "${user.name} ${user.lastname}".trim().also {
+                    require(it.isNotBlank()) { "El perfil no tiene un nombre." }
+                },
+                daycareName = daycare.name,
+                presentCount = presentRows.distinctBy { it.userId }.size,
+                delayedCount = presentRows
+                    .filter { it.attendanceStatus.equals("Late", ignoreCase = true) }
+                    .distinctBy { it.userId }
+                    .size,
+                absentCount = absentRows.size,
+                coverage = coverage,
+                pendingRequestsCount = requests.count {
+                    it.status.equals("Pending", ignoreCase = true)
+                },
+                staffingAlert = alert,
+            )
+        }
+    }
+
+    suspend fun getDaycareAreas(): Result<List<DaycareAreaRecord>> = withContext(Dispatchers.IO) {
+        request {
+            val currentUser = UserPreferencesRepository.currentUser()
+                ?: error("No se encontró la sesión del usuario.")
+            AuthRepository.apiCall { RetrofitClient.api.getDaycareAreas(currentUser.daycareId) }
+                .map { area -> DaycareAreaRecord(area.areaId, area.name, area.minimumActiveStaff) }
+                .sortedBy { it.name }
+        }
+    }
+
+    suspend fun createArea(name: String, minimumActiveStaff: Int): Result<Unit> = withContext(Dispatchers.IO) {
+        request {
+            val currentUser = UserPreferencesRepository.currentUser()
+                ?: error("No se encontró la sesión del usuario.")
+            AuthRepository.apiCall {
+                RetrofitClient.api.createArea(
+                    AreaCreateDto(
+                        daycareId = currentUser.daycareId,
+                        name = name.trim(),
+                        minimumActiveStaff = minimumActiveStaff,
+                    ),
+                )
+            }
+            Unit
+        }
+    }
+
+    suspend fun updateArea(area: DaycareAreaRecord): Result<Unit> = withContext(Dispatchers.IO) {
+        request {
+            AuthRepository.apiCall {
+                RetrofitClient.api.updateArea(
+                    area.id,
+                    AreaUpdateDto(name = area.name, minimumActiveStaff = area.minimumActiveStaff),
+                )
+            }
+            Unit
+        }
+    }
+
+    suspend fun getManagerRequests(): Result<List<ManagerRequestRecord>> = withContext(Dispatchers.IO) {
+        request {
+            val currentUser = UserPreferencesRepository.currentUser()
+                ?: error("No se encontró la sesión del usuario.")
+            val people = loadPersonnel(currentUser.daycareId)
+            val roles = people.mapNotNull { it.person.roleId?.takeIf(String::isNotBlank) }
+                .distinct()
+                .associateWith { roleId ->
+                    AuthRepository.apiCall { RetrofitClient.api.getRole(roleId) }.description
+                }
+
+            people.filter { person ->
+                person.person.roleId?.let(roles::get)?.trim()?.equals("staff", ignoreCase = true) == true
+            }.flatMap { person ->
+                AuthRepository.apiCall { RetrofitClient.api.getUserRequests(person.userId) }
+                    .map { requestId ->
+                        val request = AuthRepository.apiCall {
+                            RetrofitClient.api.getRequest(requestId.requestId)
+                        }
+                        ManagerRequestRecord(
+                            id = requestId.requestId,
+                            userId = person.userId,
+                            personName = "${person.person.name} ${person.person.lastname}".trim(),
+                            roleLabel = person.person.roleId?.let(roles::get) ?: "Personal",
+                            type = request.type,
+                            status = request.status,
+                            requestDate = request.requestDate,
+                            notes = request.notes.orEmpty(),
+                        )
+                    }
+            }.sortedWith(
+                compareBy<ManagerRequestRecord> { it.status.equals("Pending", ignoreCase = true).not() }
+                    .thenByDescending { it.requestDate },
+            )
+        }
+    }
+
+    suspend fun getManagerRequest(requestId: String): Result<ManagerRequestRecord> = withContext(Dispatchers.IO) {
+        request {
+            val request = AuthRepository.apiCall { RetrofitClient.api.getRequest(requestId) }
+            val person = AuthRepository.apiCall { RetrofitClient.api.getUser(request.userId) }
+            val roleLabel = person.roleId?.let { roleId ->
+                AuthRepository.apiCall { RetrofitClient.api.getRole(roleId) }.description
+            } ?: "Personal"
+
+            ManagerRequestRecord(
+                id = requestId,
+                userId = request.userId,
+                personName = "${person.name} ${person.lastname}".trim(),
+                roleLabel = roleLabel,
+                type = request.type,
+                status = request.status,
+                requestDate = request.requestDate,
+                notes = request.notes.orEmpty(),
+            )
+        }
+    }
+
+    suspend fun resolveRequest(requestId: String, status: String, notes: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            request {
+                AuthRepository.apiCall {
+                    RetrofitClient.api.resolveRequest(
+                        requestId,
+                        RequestResolveDto(status = status, notes = notes.take(1000)),
+                    )
+                }
+                Unit
+            }
+        }
+
     suspend fun getDetails(userId: String): Result<StaffDetails> = withContext(Dispatchers.IO) {
         request {
             loadDetails(userId)
@@ -215,9 +485,27 @@ object StaffRepository {
             val daycares = AuthRepository.apiCall { api.getDaycares() }
                 .filterNot { it.daycareId == profile.daycareId }
                 .map { StaffDaycareOption(it.daycareId, it.name) }
-                .sortedBy { it.name }
+                .sortedWith(compareBy<StaffDaycareOption> { it.name.lowercase(Locale.ROOT) }.thenBy { it.id })
             require(daycares.isNotEmpty()) { "No hay otras estancias disponibles para el traslado." }
-            StaffTransferOptions(profile, daycares)
+
+            val labelsById = daycares
+                .groupBy { it.name.trim().lowercase(Locale.ROOT) }
+                .values
+                .flatMap { sameName ->
+                    if (sameName.size == 1) {
+                        sameName.map { it.id to it.name }
+                    } else {
+                        sameName.mapIndexed { index, daycare ->
+                            daycare.id to "${daycare.name} (${index + 1})"
+                        }
+                    }
+                }
+                .toMap()
+
+            StaffTransferOptions(
+                profile,
+                daycares.map { it.copy(selectionLabel = labelsById.getValue(it.id)) },
+            )
         }
     }
 
@@ -337,13 +625,8 @@ object StaffRepository {
         userId: String,
         destinationDaycareId: String,
         areaId: String,
-        effectiveDate: String,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         request {
-            val date = LocalDate.parse(effectiveDate)
-            require(date == LocalDate.now()) {
-                "El traslado se aplica al confirmar; selecciona la fecha de hoy."
-            }
             val transfer = AuthRepository.apiCall {
                 api.transferPersonnel(
                     TransferRequestDto(

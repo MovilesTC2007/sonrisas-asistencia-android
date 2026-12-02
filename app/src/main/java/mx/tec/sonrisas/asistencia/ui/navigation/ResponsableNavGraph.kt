@@ -1,9 +1,9 @@
 package mx.tec.sonrisas.asistencia.ui.navigation
 
-import android.app.DatePickerDialog
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -21,6 +20,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.ManagerRequestRecord
 import mx.tec.sonrisas.asistencia.data.StaffAttendanceCorrection
 import mx.tec.sonrisas.asistencia.data.StaffEditOptions
 import mx.tec.sonrisas.asistencia.data.StaffRepository
@@ -38,9 +38,11 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.CorrectRecordScr
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.DeactivateStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequest
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestStatus
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestsListScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.NewStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RequestReviewScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfile
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfileScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayAttendanceEntry
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayAttendanceScreen
@@ -81,8 +83,10 @@ internal object ManagementRoutes {
         "responsable/alta-persona/codigo?nombre=${Uri.encode(name)}" +
             "&detalle=${Uri.encode(detail)}&codigo=${Uri.encode(code)}"
 
-    fun requestReview(requestId: Int) = "responsable/solicitudes/$requestId"
+    fun requestReview(requestId: String) = "responsable/solicitudes/${Uri.encode(requestId)}"
 }
+
+private const val REQUESTS_REFRESH_KEY = "refresh_requests"
 
 private val TodayEntries = listOf(
     TodayAttendanceEntry("Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
@@ -118,8 +122,27 @@ internal fun EmployeeProfileDestination(navController: NavHostController) {
 @Composable
 internal fun ManagerProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<ResponsableProfile?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var retryKey by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(retryKey) {
+        isLoading = true
+        errorMessage = null
+        StaffRepository.getManagerProfile()
+            .onSuccess {
+                profile = ResponsableProfile(it.fullName, it.email, it.daycareName, it.staffCount)
+            }
+            .onFailure { errorMessage = it.message ?: "No se pudo cargar el perfil." }
+        isLoading = false
+    }
+
     ResponsableProfileScreen(
-        profile = MockData.responsableProfile,
+        profile = profile,
+        isLoading = isLoading,
+        errorMessage = errorMessage,
+        onRetry = { retryKey++ },
         onLogoutClick = {
             scope.launch {
                 AuthRepository.logout()
@@ -139,30 +162,73 @@ private fun NavHostController.signOut() {
 // Revisar una solicitud: aprobar o rechazar avisa con un toast y regresa a la lista.
 @Composable
 private fun RequestReviewDestination(
-    request: ManagerRequest,
+    requestId: String,
     onBack: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     var response by rememberSaveable { mutableStateOf("") }
+    var request by remember(requestId) { mutableStateOf<ManagerRequest?>(null) }
+    var isLoading by remember(requestId) { mutableStateOf(true) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var retryKey by rememberSaveable(requestId) { mutableIntStateOf(0) }
     val showApproved = rememberSonrisasToast("Solicitud aprobada")
     val showRejected = rememberSonrisasToast("Solicitud rechazada")
 
+    LaunchedEffect(requestId, retryKey) {
+        isLoading = true
+        errorMessage = null
+        StaffRepository.getManagerRequest(requestId)
+            .onSuccess { request = it.toUiRequest() }
+            .onFailure { errorMessage = it.message ?: "No se pudo cargar la solicitud." }
+        isLoading = false
+    }
+
+    fun resolve(status: String) {
+        val selected = request ?: return
+        scope.launch {
+            isSaving = true
+            errorMessage = null
+            val responseNote = response.trim()
+            val notes = when {
+                responseNote.isEmpty() -> selected.reason
+                selected.reason.isEmpty() -> "Respuesta responsable: $responseNote"
+                else -> "${selected.reason}\nRespuesta responsable: $responseNote"
+            }
+            StaffRepository.resolveRequest(selected.id, status, notes)
+                .onSuccess {
+                    if (status == "Approved") showApproved() else showRejected()
+                    onBack()
+                }
+                .onFailure { errorMessage = it.message ?: "No se pudo resolver la solicitud." }
+            isSaving = false
+        }
+    }
+
     RequestReviewScreen(
-        personName = request.personName,
-        roleLabel = request.roleLabel,
-        requestType = request.requestType,
-        whenLabel = request.whenLabel,
-        reason = request.reason,
+        personName = request?.personName.orEmpty(),
+        roleLabel = request?.roleLabel.orEmpty(),
+        requestType = request?.requestType.orEmpty(),
+        whenLabel = request?.whenLabel.orEmpty(),
+        reason = request?.reason?.ifBlank { "Sin motivo especificado." }.orEmpty(),
         response = response,
-        onResponseChange = { response = it },
-        onApproveClick = {
-            showApproved()
-            onBack()
+        onResponseChange = { value ->
+            val reasonLength = request?.reason?.length ?: 0
+            val responsePrefixLength = if (reasonLength == 0) {
+                "Respuesta responsable: ".length
+            } else {
+                "\nRespuesta responsable: ".length
+            }
+            response = value.take((1000 - reasonLength - responsePrefixLength).coerceAtLeast(0))
         },
-        onRejectClick = {
-            showRejected()
-            onBack()
-        },
-        coverageWarning = request.coverageWarning,
+        onApproveClick = { resolve("Approved") },
+        onRejectClick = { resolve("Rejected") },
+        status = request?.status ?: ManagerRequestStatus.Pending,
+        isLoading = isLoading,
+        isSaving = isSaving,
+        canResolve = request?.status == ManagerRequestStatus.Pending,
+        errorMessage = errorMessage,
+        onRetry = { retryKey++ },
         onBackClick = onBack,
     )
 }
@@ -276,9 +342,36 @@ private fun NavGraphBuilder.requestsRoutes(navController: NavHostController) {
     val back: () -> Unit = { navController.popBackStack() }
 
     pushComposable(ManagementRoutes.REQUESTS_LIST) { entry ->
+        val shouldRefresh by entry.savedStateHandle
+            .getStateFlow(REQUESTS_REFRESH_KEY, false)
+            .collectAsState()
+        var requests by remember { mutableStateOf(emptyList<ManagerRequest>()) }
+        var isLoading by remember { mutableStateOf(true) }
+        var errorMessage by remember { mutableStateOf<String?>(null) }
+        var retryKey by rememberSaveable { mutableIntStateOf(0) }
+
+        LaunchedEffect(shouldRefresh) {
+            if (shouldRefresh) {
+                entry.savedStateHandle[REQUESTS_REFRESH_KEY] = false
+                retryKey++
+            }
+        }
+
+        LaunchedEffect(retryKey) {
+            isLoading = true
+            errorMessage = null
+            StaffRepository.getManagerRequests()
+                .onSuccess { requests = it.map(ManagerRequestRecord::toUiRequest) }
+                .onFailure { errorMessage = it.message ?: "No se pudieron cargar las solicitudes." }
+            isLoading = false
+        }
+
         ManagerRequestsListScreen(
-            requests = MockData.managerRequests,
+            requests = requests,
             onBack = back,
+            isLoading = isLoading,
+            errorMessage = errorMessage,
+            onRetry = { retryKey++ },
             onRequestClick = { id ->
                 entry.ifResumed { navController.navigate(ManagementRoutes.requestReview(id)) }
             },
@@ -287,18 +380,49 @@ private fun NavGraphBuilder.requestsRoutes(navController: NavHostController) {
 
     pushComposable(
         route = ManagementRoutes.REQUEST_REVIEW,
-        arguments = listOf(navArgument(ManagementRoutes.REQUEST_ID_ARG) { type = NavType.IntType }),
+        arguments = listOf(navArgument(ManagementRoutes.REQUEST_ID_ARG) { type = NavType.StringType }),
     ) { entry ->
-        val request = entry.arguments
-            ?.getInt(ManagementRoutes.REQUEST_ID_ARG)
-            ?.let { MockData.managerRequest(it) }
-
-        if (request == null) {
+        val requestId = entry.arguments?.getString(ManagementRoutes.REQUEST_ID_ARG)
+        if (requestId.isNullOrBlank()) {
             LaunchedEffect(Unit) { navController.popBackStack() }
         } else {
-            RequestReviewDestination(request = request, onBack = { entry.ifResumed { navController.popBackStack() } })
+            RequestReviewDestination(
+                requestId = requestId,
+                onBack = {
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set(REQUESTS_REFRESH_KEY, true)
+                    entry.ifResumed { navController.popBackStack() }
+                },
+            )
         }
     }
+}
+
+private fun ManagerRequestRecord.toUiRequest(): ManagerRequest {
+    val status = when (this.status.lowercase(Locale.ROOT)) {
+        "pending" -> ManagerRequestStatus.Pending
+        "approved" -> ManagerRequestStatus.Approved
+        "rejected" -> ManagerRequestStatus.Rejected
+        else -> error("Estado de solicitud desconocido: ${this.status}")
+    }
+    val type = when (this.type) {
+        "Vacation" -> "Vacaciones"
+        "Sick Leave" -> "Permiso por enfermedad"
+        "Personal Leave" -> "Permiso personal"
+        else -> this.type
+    }
+    val requestDate = LocalDate.parse(this.requestDate.substringBefore('T'))
+        .format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.forLanguageTag("es-MX")))
+    return ManagerRequest(
+        id = id,
+        personName = personName,
+        roleLabel = roleLabel,
+        requestType = type,
+        whenLabel = requestDate,
+        reason = notes,
+        status = status,
+    )
 }
 
 private fun staffActionArguments() = listOf(
@@ -432,7 +556,6 @@ private fun AssignShiftDestination(staffId: String, onBack: () -> Unit) {
 @Composable
 private fun TransferStaffDestination(staffId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val showSaved = rememberSonrisasToast("Traslado guardado")
     var options by remember(staffId) { mutableStateOf<StaffTransferOptions?>(null) }
     var areas by remember(staffId) { mutableStateOf(emptyList<mx.tec.sonrisas.asistencia.data.StaffAreaOption>()) }
@@ -443,7 +566,6 @@ private fun TransferStaffDestination(staffId: String, onBack: () -> Unit) {
     var retryKey by rememberSaveable(staffId) { mutableIntStateOf(0) }
     var destinationId by rememberSaveable(staffId) { mutableStateOf<String?>(null) }
     var areaId by rememberSaveable(staffId) { mutableStateOf<String?>(null) }
-    var effectiveDate by rememberSaveable(staffId) { mutableStateOf(LocalDate.now().toString()) }
 
     LaunchedEffect(staffId, retryKey) {
         isLoading = true
@@ -482,17 +604,13 @@ private fun TransferStaffDestination(staffId: String, onBack: () -> Unit) {
         personName = loadedOptions?.profile?.name.orEmpty(),
         personDetail = loadedOptions?.profile?.let { "${it.position} · ${it.daycareName}" }.orEmpty(),
         originCenter = loadedOptions?.profile?.daycareName.orEmpty(),
-        destinationCenter = selectedDaycare?.name.orEmpty(),
-        startDate = effectiveDate.toDisplayDate(),
+        destinationCenter = selectedDaycare?.selectionLabel.orEmpty(),
         daycares = loadedOptions?.daycares.orEmpty(),
         selectedDaycareId = destinationId,
         areas = areas,
         selectedAreaId = areaId,
         onDaycareSelected = { selectedId -> destinationId = selectedId },
         onAreaSelected = { selectedId -> areaId = selectedId },
-        onStartDateClick = {
-            openDatePicker(context, effectiveDate) { effectiveDate = it }
-        },
         onBack = onBack,
         isLoading = isLoading || isLoadingAreas,
         isSaving = isSaving,
@@ -510,7 +628,6 @@ private fun TransferStaffDestination(staffId: String, onBack: () -> Unit) {
                         userId = staffId,
                         destinationDaycareId = daycare.id,
                         areaId = area.id,
-                        effectiveDate = effectiveDate,
                     )
                         .onSuccess {
                             showSaved()
@@ -522,21 +639,6 @@ private fun TransferStaffDestination(staffId: String, onBack: () -> Unit) {
             }
         },
     )
-}
-
-private fun openDatePicker(
-    context: android.content.Context,
-    currentDate: String,
-    onDateSelected: (String) -> Unit,
-) {
-    val date = LocalDate.parse(currentDate)
-    DatePickerDialog(
-        context,
-        { _, year, month, day -> onDateSelected(LocalDate.of(year, month + 1, day).toString()) },
-        date.year,
-        date.monthValue - 1,
-        date.dayOfMonth,
-    ).show()
 }
 
 @Composable

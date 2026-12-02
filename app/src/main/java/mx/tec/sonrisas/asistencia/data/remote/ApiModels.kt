@@ -37,9 +37,32 @@ data class StaffDto(
 )
 
 data class DaycareResponseDto(val name: String)
+data class DaycareDashboardRowDto(
+    @SerializedName("area_id") val areaId: String,
+    @SerializedName("area_name") val areaName: String,
+    @SerializedName("minimum_active_staff") val minimumActiveStaff: Int,
+    @SerializedName("user_id") val userId: String?,
+    @SerializedName("user_name") val userName: String?,
+    @SerializedName("user_lastname") val userLastname: String?,
+    @SerializedName("entry_hour") val entryHour: String?,
+    @SerializedName("check_in") val checkIn: String?,
+    @SerializedName("attendance_status") val attendanceStatus: String?,
+)
+
 data class DaycareOptionDto(
     @SerializedName("daycare_id") val daycareId: String,
     val name: String,
+)
+
+data class AreaCreateDto(
+    @SerializedName("daycare_id") val daycareId: String,
+    val name: String,
+    @SerializedName("minimum_active_staff") val minimumActiveStaff: Int,
+)
+
+data class AreaUpdateDto(
+    val name: String,
+    @SerializedName("minimum_active_staff") val minimumActiveStaff: Int,
 )
 
 data class AreaDto(
@@ -71,6 +94,21 @@ data class ShiftDto(
 )
 
 data class AttendanceIdDto(@SerializedName("attendance_id") val attendanceId: String)
+
+data class RequestIdDto(@SerializedName("request_id") val requestId: String)
+
+data class RequestDto(
+    @SerializedName("user_id") val userId: String,
+    val type: String,
+    val status: String,
+    @SerializedName("request_date") val requestDate: String,
+    val notes: String?,
+)
+
+data class RequestResolveDto(
+    val status: String,
+    val notes: String?,
+)
 
 data class AttendanceDto(
     @SerializedName("user_id") val userId: String,

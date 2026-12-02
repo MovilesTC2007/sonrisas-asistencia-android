@@ -50,7 +50,7 @@ import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.CreateAccountScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LocationRequestScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LoginScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.DetailStaffScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerHomeScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableHomeScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RegisterStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffScreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
@@ -225,13 +225,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                     },
                 )
 
-                UserRole.Responsable -> ManagerHomeScreen(
-                    managerName = MockData.MANAGER_NAME,
-                    presentCount = MockData.PRESENT_COUNT,
-                    delayedCount = MockData.DELAYED_COUNT,
-                    absentCount = MockData.ABSENT_COUNT,
-                    coverage = MockData.areaCoverage,
-                    pendingRequestsCount = MockData.PENDING_REQUESTS,
+                UserRole.Responsable -> ResponsableHomeScreen(
                     onIncidenceClick = {
                         entry.ifResumed { navController.navigate(ManagementRoutes.INCIDENCE_LIST) }
                     },

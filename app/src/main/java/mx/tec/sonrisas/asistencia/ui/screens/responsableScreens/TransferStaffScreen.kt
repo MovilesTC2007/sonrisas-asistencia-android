@@ -1,9 +1,7 @@
 package mx.tec.sonrisas.asistencia.ui.screens.responsableScreens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -23,7 +21,6 @@ import mx.tec.sonrisas.asistencia.data.StaffAreaOption
 import mx.tec.sonrisas.asistencia.data.StaffDaycareOption
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBackStyle
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasButtonSize
-import mx.tec.sonrisas.asistencia.ui.components.SonrisasDateField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasDropdownField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasFormField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasInfoCard
@@ -46,14 +43,12 @@ fun TransferStaffScreen(
     personDetail: String = "Maestra · Lactantes",
     originCenter: String = "Arcoíris",
     destinationCenter: String = "Rayito de Sol",
-    startDate: String = "16 nov 2026",
     daycares: List<StaffDaycareOption> = emptyList(),
     selectedDaycareId: String? = null,
     areas: List<StaffAreaOption> = emptyList(),
     selectedAreaId: String? = null,
     onDaycareSelected: (String) -> Unit = {},
     onAreaSelected: (String) -> Unit = {},
-    onStartDateClick: () -> Unit = {},
     onSaveClick: () -> Unit = {},
     onBack: () -> Unit = {},
     isLoading: Boolean = false,
@@ -90,10 +85,10 @@ fun TransferStaffScreen(
             Spacer(Modifier.height(Spacing.xl))
             SonrisasFormField(label = "Estancia destino") {
                 SonrisasDropdownField(
-                    value = selectedDaycare?.name.orEmpty(),
-                    options = daycares.map { it.name },
-                    onSelect = { name ->
-                        daycares.firstOrNull { it.name == name }?.let { onDaycareSelected(it.id) }
+                    value = selectedDaycare?.selectionLabel.orEmpty(),
+                    options = daycares.map { it.selectionLabel },
+                    onSelect = { label ->
+                        daycares.firstOrNull { it.selectionLabel == label }?.let { onDaycareSelected(it.id) }
                     },
                     label = "Estancia destino",
                 )
@@ -107,25 +102,15 @@ fun TransferStaffScreen(
             )
 
             Spacer(Modifier.height(Spacing.xl))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                SonrisasFormField(label = "A partir del", modifier = Modifier.weight(1f)) {
-                    SonrisasDateField(
-                        value = startDate,
-                        label = "A partir del",
-                        onClick = onStartDateClick,
-                        showIcon = false,
-                    )
-                }
-                SonrisasFormField(label = "Área nueva", modifier = Modifier.weight(1f)) {
-                    SonrisasDropdownField(
-                        value = selectedArea?.name.orEmpty(),
-                        options = areas.map { it.name },
-                        onSelect = { name ->
-                            areas.firstOrNull { it.name == name }?.let { onAreaSelected(it.id) }
-                        },
-                        label = "Área nueva",
-                    )
-                }
+            SonrisasFormField(label = "Área nueva") {
+                SonrisasDropdownField(
+                    value = selectedArea?.name.orEmpty(),
+                    options = areas.map { it.name },
+                    onSelect = { name ->
+                        areas.firstOrNull { it.name == name }?.let { onAreaSelected(it.id) }
+                    },
+                    label = "Área nueva",
+                )
             }
 
             if (isLoading) {
@@ -143,7 +128,7 @@ fun TransferStaffScreen(
 
             Spacer(Modifier.height(Spacing.xl))
             SonrisasInfoCard(
-                message = "El traslado a $displayedDestination se aplicará al confirmar y conservará su historial.",
+                message = "El traslado a $displayedDestination será inmediato al confirmar y conservará su historial.",
             )
 
             Spacer(Modifier.height(Spacing.xxl + Spacing.sm))

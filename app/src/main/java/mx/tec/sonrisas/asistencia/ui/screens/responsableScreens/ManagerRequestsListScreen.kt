@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBackStyle
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasListCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatusChip
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
@@ -48,7 +52,7 @@ enum class ManagerRequestStatus(val label: String, val tint: Color, val ink: Col
 }
 
 data class ManagerRequest(
-    val id: Int,
+    val id: String,
     val personName: String,
     val roleLabel: String,
     val requestType: String,
@@ -63,7 +67,10 @@ fun ManagerRequestsListScreen(
     requests: List<ManagerRequest>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onRequestClick: (Int) -> Unit = {},
+    onRequestClick: (String) -> Unit = {},
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val pending = requests.filter { it.status == ManagerRequestStatus.Pending }
     val resolved = requests.filter { it.status != ManagerRequestStatus.Pending }
@@ -80,27 +87,37 @@ fun ManagerRequestsListScreen(
         SonrisasTopBar(title = "Solicitudes", onBack = onBack, backStyle = SonrisasBackStyle.Plain)
 
         Spacer(Modifier.height(Spacing.lg))
-        SectionTitle(text = "Pendientes (${pending.size})")
-        Spacer(Modifier.height(Spacing.md))
-        if (pending.isEmpty()) {
-            Text(
-                text = "No tienes solicitudes pendientes.",
-                style = SonrisasTextStyle.Body,
-                color = InkSoft,
-                modifier = Modifier.padding(horizontal = Spacing.xs),
+        when {
+            isLoading -> CircularProgressIndicator()
+            errorMessage != null -> SonrisasNoticeBanner(
+                icon = Icons.Outlined.ErrorOutline,
+                message = errorMessage,
+                onClick = onRetry,
             )
-        } else {
-            SonrisasListCard(items = pending) { request ->
-                RequestRow(request = request, onClick = { onRequestClick(request.id) })
-            }
-        }
+            else -> {
+                SectionTitle(text = "Pendientes (${pending.size})")
+                Spacer(Modifier.height(Spacing.md))
+                if (pending.isEmpty()) {
+                    Text(
+                        text = "No tienes solicitudes pendientes.",
+                        style = SonrisasTextStyle.Body,
+                        color = InkSoft,
+                        modifier = Modifier.padding(horizontal = Spacing.xs),
+                    )
+                } else {
+                    SonrisasListCard(items = pending) { request ->
+                        RequestRow(request = request, onClick = { onRequestClick(request.id) })
+                    }
+                }
 
-        if (resolved.isNotEmpty()) {
-            Spacer(Modifier.height(Spacing.xxl))
-            SectionTitle(text = "Resueltas")
-            Spacer(Modifier.height(Spacing.md))
-            SonrisasListCard(items = resolved) { request ->
-                RequestRow(request = request, onClick = null)
+                if (resolved.isNotEmpty()) {
+                    Spacer(Modifier.height(Spacing.xxl))
+                    SectionTitle(text = "Resueltas")
+                    Spacer(Modifier.height(Spacing.md))
+                    SonrisasListCard(items = resolved) { request ->
+                        RequestRow(request = request, onClick = null)
+                    }
+                }
             }
         }
         Spacer(Modifier.height(Spacing.xxl))
@@ -167,7 +184,7 @@ private fun ManagerRequestsListScreenPreview() {
         ManagerRequestsListScreen(
             requests = listOf(
                 ManagerRequest(
-                    1,
+                    "1",
                     "Fernando Anckerman Ramírez",
                     "Maestro · Lactantes",
                     "Permiso por horas",
@@ -176,7 +193,7 @@ private fun ManagerRequestsListScreenPreview() {
                     ManagerRequestStatus.Pending,
                 ),
                 ManagerRequest(
-                    2,
+                    "2",
                     "Rosa Pérez García",
                     "Auxiliar · Lactantes",
                     "Falta justificada",
