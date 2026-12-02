@@ -35,6 +35,7 @@ class AttendanceRepository(
                 shiftId = shiftId,
                 attendanceDate = LocalDate.now().toString(),
                 checkIn = Instant.now().toString(),
+                registeredBy = user.userId,
             )
             // Se guarda primero en el telefono: si no hay internet queda Pending y se reintenta despues.
             dao.upsert(attendance.toEntity())

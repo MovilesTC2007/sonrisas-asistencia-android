@@ -18,6 +18,7 @@ data class AttendanceEntity(
     val status: String?,
     val notes: String?,
     val syncState: String,
+    val registeredBy: String?,
 )
 
 fun Attendance.toEntity() = AttendanceEntity(
@@ -29,6 +30,7 @@ fun Attendance.toEntity() = AttendanceEntity(
     status = status?.name,
     notes = notes,
     syncState = syncState.name,
+    registeredBy = registeredBy,
 )
 
 fun AttendanceEntity.toModel() = Attendance(
@@ -40,4 +42,5 @@ fun AttendanceEntity.toModel() = Attendance(
     status = status?.let { AttendanceApiStatus.valueOf(it) },
     notes = notes,
     syncState = SyncState.valueOf(syncState),
+    registeredBy = registeredBy,
 )

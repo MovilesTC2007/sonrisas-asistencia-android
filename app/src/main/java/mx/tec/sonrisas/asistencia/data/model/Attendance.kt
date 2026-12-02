@@ -20,4 +20,6 @@ data class Attendance(
     val status: AttendanceApiStatus? = null,
     val notes: String? = null,
     val syncState: SyncState = SyncState.Pending,
+    // Quien capturo el registro (RF-09). El servidor lo toma del token; aqui solo se guarda local.
+    val registeredBy: String? = null,
 )
