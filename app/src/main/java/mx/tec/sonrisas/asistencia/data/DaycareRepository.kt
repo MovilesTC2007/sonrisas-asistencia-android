@@ -34,4 +34,13 @@ object DaycareRepository {
     suspend fun get(daycareId: String): Result<DaycareDto> = withContext(Dispatchers.IO) {
         runCatching { apiCall { api.getDaycare(daycareId) } }
     }
+
+    // Estancia del usuario logueado (con sus coordenadas y radio), para el
+    // chequeo de "fuera de rango" al registrar asistencia.
+    suspend fun currentUserDaycare(): Result<DaycareDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val user = apiCall { api.getCurrentUser() }
+            apiCall { api.getDaycare(user.daycareId) }
+        }
+    }
 }

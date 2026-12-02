@@ -1,5 +1,8 @@
 package mx.tec.sonrisas.asistencia.ui.screens.generalScreens
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,17 +18,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import kotlinx.coroutines.launch
+import mx.tec.sonrisas.asistencia.location.checkWithinDaycareRange
+import mx.tec.sonrisas.asistencia.ui.components.LocationIssue
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasHeroBadge
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasIconChip
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasLocationNotice
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
@@ -43,7 +58,37 @@ fun LocationRequestScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onAllowLocation: () -> Unit = {},
+    // Fuera del radio de la estancia: el registro se va a revision (issue #30).
+    onOutOfRange: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isChecking by remember { mutableStateOf(false) }
+    var issue by remember { mutableStateOf<LocationIssue?>(null) }
+    var permissionDenied by remember { mutableStateOf(false) }
+
+    // Con el permiso concedido valida la ubicacion contra la estancia.
+    fun checkLocation() {
+        scope.launch {
+            isChecking = true
+            issue = null
+            val result = checkWithinDaycareRange(context)
+            isChecking = false
+            when (result) {
+                null -> onAllowLocation()
+                LocationIssue.OutOfRange -> onOutOfRange()
+                else -> issue = result
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        permissionDenied = !granted
+        if (granted) checkLocation()
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -78,11 +123,25 @@ fun LocationRequestScreen(
                 text = "Tu privacidad importa. El permiso se usa únicamente en ese momento.",
             )
             Spacer(Modifier.height(Spacing.xxl))
+
+            // Avisos solo cuando algo fallo; tocarlos reintenta.
+            if (permissionDenied) {
+                SonrisasNoticeBanner(
+                    icon = Icons.Outlined.LocationOff,
+                    message = "Permiso de ubicación denegado · Lo necesitamos para registrar tu asistencia",
+                )
+                Spacer(Modifier.height(Spacing.lg))
+            }
+            issue?.let {
+                SonrisasLocationNotice(issue = it, onClick = { checkLocation() })
+                Spacer(Modifier.height(Spacing.lg))
+            }
         }
 
         SonrisasPrimaryButton(
-            text = "Permitir ubicación",
-            onClick = onAllowLocation,
+            text = if (isChecking) "Verificando ubicación…" else "Permitir ubicación",
+            onClick = { permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+            enabled = !isChecking,
             leadingIcon = Icons.Outlined.LocationOn,
             modifier = Modifier.padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.sm, bottom = Spacing.lg),
         )

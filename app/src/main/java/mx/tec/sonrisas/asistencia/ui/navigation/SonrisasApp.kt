@@ -202,6 +202,14 @@ private fun NavGraphBuilder.accessGraph(
                         navController.enterMainGraph()
                     }
                 },
+                // Fuera de rango: entra a la app y abre "ubicación en revisión"
+                // encima de Inicio, para que "Volver al inicio" regrese ahi.
+                onOutOfRange = {
+                    entry.ifResumed {
+                        navController.enterMainGraph()
+                        navController.navigate(ManagementRoutes.LOCATION_REVIEW)
+                    }
+                },
             )
         }
     }
