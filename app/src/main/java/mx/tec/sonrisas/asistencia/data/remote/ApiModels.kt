@@ -26,3 +26,29 @@ data class UserDto(
 data class RoleResponseDto(@SerializedName("get_roles_description") val description: String)
 
 data class ErrorResponseDto(val detail: String?)
+
+// GET /daycares -> una fila por estancia (get_all_daycares). latitude/longitude
+// pueden venir null si la estancia aun no tiene coordenadas cargadas.
+data class DaycareSummaryDto(
+    @SerializedName("daycare_id") val daycareId: String,
+    val name: String,
+    val address: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    @SerializedName("geofence_radius_meters") val geofenceRadiusMeters: Int,
+    @SerializedName("required_staff") val requiredStaff: Int,
+    @SerializedName("active_personnel") val activePersonnel: Int,
+)
+
+// GET /daycares/{id} -> get_daycare_by_id
+data class DaycareDto(
+    @SerializedName("daycare_id") val daycareId: String,
+    val name: String,
+    val address: String,
+    @SerializedName("low_delay") val lowDelay: Int,
+    @SerializedName("medium_delay") val mediumDelay: Int,
+    val absence: Int,
+    val latitude: Double?,
+    val longitude: Double?,
+    @SerializedName("geofence_radius_meters") val geofenceRadiusMeters: Int,
+)

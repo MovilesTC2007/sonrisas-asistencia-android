@@ -23,4 +23,12 @@ interface SonrisasApiService {
     // del token (204 No Content).
     @POST("auth/logout")
     suspend fun logout()
+
+    // Estancias (issue #30). El AuthInterceptor ya mete el token, por eso aqui
+    // no se pasa el header a mano.
+    @GET("daycares")
+    suspend fun getDaycares(): List<DaycareSummaryDto>
+
+    @GET("daycares/{id}")
+    suspend fun getDaycare(@Path("id") daycareId: String): DaycareDto
 }
