@@ -28,8 +28,10 @@ fun SonrisasCoverageRow(
     requiredCount: Int,
     modifier: Modifier = Modifier,
     unit: String? = null,
+    // Dirección ya recibe el nivel calculado por el backend; si no se pasa, se calcula aquí (Responsable).
+    level: CoverageLevel? = null,
 ) {
-    val level = coverageLevel(presentCount, requiredCount)
+    val level = level ?: coverageLevel(presentCount, requiredCount)
     val count = if (unit != null) "$presentCount/$requiredCount $unit" else "$presentCount/$requiredCount"
 
     Row(

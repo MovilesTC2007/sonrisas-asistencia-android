@@ -8,6 +8,7 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 // Endpoints del backend FastAPI. Agregar aqui los que se vayan necesitando.
 @Suppress("TooManyFunctions")
@@ -67,4 +68,39 @@ interface SonrisasApiService {
 
     @GET("daycares/{id}")
     suspend fun getDaycare(@Path("id") daycareId: String): DaycareDto
+
+    // Direccion endpoints. NOTA: /daycares (dashboard) y /daycares/{id} (Estancias de
+    // feature/30, arriba) apuntan al mismo recurso pero vienen de ramas de backend distintas
+    // con formas de respuesta distintas (get_all_daycares vs report_daycares); de ahi el
+    // nombre getDireccionDaycares en vez de reusar getDaycares. Hay que alinear el backend.
+    @GET("reports/overview")
+    suspend fun getOverview(): OverviewDto
+
+    @GET("daycares")
+    suspend fun getDireccionDaycares(): DaycareListDto
+
+    @GET("daycares/{id}/summary")
+    suspend fun getDaycareSummary(@Path("id") id: String): DireccionDaycareSummaryDto
+
+    @GET("users/{id}/summary")
+    suspend fun getUserSummary(@Path("id") id: String, @Query("month") month: String?): UserSummaryDto
+
+    // ref = cualquier fecha (yyyy-MM-dd) dentro de la semana o mes a consultar; null = hoy.
+    @GET("reports/statistics")
+    suspend fun getStatistics(@Query("period") period: String, @Query("ref") ref: String?): StatisticsDto
+
+    @GET("reports/history")
+    suspend fun getHistory(@Query("period") period: String): HistoryDto
+
+    // Devuelve el archivo (PDF o Excel) ya armado por el backend. @Streaming evita cargarlo
+    // en memoria antes de tiempo; Response da acceso al nombre en Content-Disposition.
+    @Streaming
+    @GET("reports/export")
+    suspend fun exportReport(
+        @Query("type") type: String,
+        @Query("format") format: String,
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("daycare_id") daycareId: String?,
+    ): Response<ResponseBody>
 }

@@ -26,6 +26,7 @@ import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBackStyle
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasInfoCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasListCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasPeriodNavigator
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPersonCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatusChip
@@ -44,12 +45,12 @@ data class PersonRecord(
 )
 
 data class PersonDetail(
-    val id: Int,
+    val id: String,
     val name: String,
     val role: String,
     val estancia: String,
     val area: String,
-    val todayStatus: AttendanceStatus,
+    val todayStatus: AttendanceStatus?,
     val todayDetail: String,
     val month: String,
     val onTimeCount: Int,
@@ -58,11 +59,14 @@ data class PersonDetail(
     val records: List<PersonRecord>,
 )
 
+// onPreviousMonth/onNextMonth cambian el mes de los contadores y registros (null = flecha deshabilitada).
 @Composable
 fun PersonDetailScreen(
     person: PersonDetail,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onPreviousMonth: (() -> Unit)? = null,
+    onNextMonth: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -85,11 +89,9 @@ fun PersonDetailScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            SonrisasStatusChip(
-                text = person.todayStatus.label,
-                tint = person.todayStatus.tint,
-                ink = person.todayStatus.ink,
-            )
+            person.todayStatus?.let { status ->
+                SonrisasStatusChip(text = status.label, tint = status.tint, ink = status.ink)
+            }
             Text(
                 text = "Hoy · ${person.todayDetail}",
                 style = SonrisasTextStyle.Body,
@@ -97,8 +99,14 @@ fun PersonDetailScreen(
             )
         }
         Spacer(Modifier.height(Spacing.xl))
-        SectionLabel(text = person.month)
-        Spacer(Modifier.height(Spacing.sm))
+        SonrisasPeriodNavigator(
+            label = person.month,
+            onPrevious = onPreviousMonth,
+            onNext = onNextMonth,
+            previousDescription = "Mes anterior",
+            nextDescription = "Mes siguiente",
+        )
+        Spacer(Modifier.height(Spacing.md))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -123,9 +131,18 @@ fun PersonDetailScreen(
             )
         }
         Spacer(Modifier.height(Spacing.xl))
-        SectionLabel(text = "Últimos registros")
+        SectionLabel(text = "Registros del mes")
         Spacer(Modifier.height(Spacing.sm))
-        SonrisasListCard(items = person.records) { record -> RecordRow(record = record) }
+        if (person.records.isEmpty()) {
+            Text(
+                text = "Sin registros en este mes.",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+                modifier = Modifier.padding(horizontal = Spacing.xs),
+            )
+        } else {
+            SonrisasListCard(items = person.records) { record -> RecordRow(record = record) }
+        }
         Spacer(Modifier.height(Spacing.xl))
         SonrisasInfoCard(
             message = "Solo lectura. Los cambios los hace la persona responsable de la estancia.",
@@ -181,7 +198,7 @@ private fun PersonDetailScreenPreview() {
     SonrisasAsistenciasTheme {
         PersonDetailScreen(
             person = PersonDetail(
-                id = 2,
+                id = "2",
                 name = "Rosa Pérez",
                 role = "Maestra",
                 estancia = "Los Girasoles",

@@ -174,12 +174,11 @@ private fun ChangeEventDetailPreview() {
     SonrisasAsistenciasTheme {
         ChangeEventDetailScreen(
             event = ChangeEvent(
-                id = 1,
+                id = "1",
                 kind = ChangeKind.Correction,
                 description = "Elena Ruiz corrigió la salida de Carmen López",
                 estancia = "Arcoíris",
                 time = "hoy 9:14",
-                daysAgo = 0,
                 actor = "Elena Ruiz",
                 oldValue = "Salida: sin registro",
                 newValue = "Salida: 15:00",
@@ -196,12 +195,11 @@ private fun ChangeEventAccessPreview() {
     SonrisasAsistenciasTheme {
         ChangeEventDetailScreen(
             event = ChangeEvent(
-                id = 8,
+                id = "8",
                 kind = ChangeKind.Access,
                 description = "Patricia Gómez inició sesión",
                 estancia = null,
                 time = "hoy 7:30",
-                daysAgo = 0,
                 actor = "Patricia Gómez",
                 device = "Pixel 7 · Monterrey, N.L.",
             ),
