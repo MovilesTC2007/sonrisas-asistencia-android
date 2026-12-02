@@ -1,5 +1,7 @@
 package mx.tec.sonrisas.asistencia.data.remote
 
+import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
@@ -23,4 +25,9 @@ interface SonrisasApiService {
     // del token (204 No Content).
     @POST("auth/logout")
     suspend fun logout()
+
+    // Response<> en vez del tipo directo para poder leer el 409 (UUID repetido = ya sincronizado)
+    // sin que Retrofit lance excepcion. AuthInterceptor agrega el token.
+    @POST("attendance")
+    suspend fun createAttendance(@Body body: AttendanceRequestDto): Response<ResponseBody>
 }

@@ -26,3 +26,13 @@ data class UserDto(
 data class RoleResponseDto(@SerializedName("get_roles_description") val description: String)
 
 data class ErrorResponseDto(val detail: String?)
+
+data class AttendanceRequestDto(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("shift_id") val shiftId: String,
+    @SerializedName("attendance_date") val attendanceDate: String,
+    @SerializedName("check_in") val checkIn: String?,
+    val status: String?,
+    val notes: String?,
+    val uuid: String,
+)
