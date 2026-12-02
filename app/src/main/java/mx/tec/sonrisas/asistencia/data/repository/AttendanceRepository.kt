@@ -3,7 +3,11 @@ package mx.tec.sonrisas.asistencia.data.repository
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import mx.tec.sonrisas.asistencia.data.local.AttendanceDao
+import mx.tec.sonrisas.asistencia.data.local.AttendanceLocal
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
+import mx.tec.sonrisas.asistencia.data.local.toEntity
+import mx.tec.sonrisas.asistencia.data.local.toModel
 import mx.tec.sonrisas.asistencia.data.model.Attendance
 import mx.tec.sonrisas.asistencia.data.model.SyncState
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceRequestDto
@@ -13,7 +17,10 @@ import retrofit2.HttpException
 
 private const val HTTP_CONFLICT = 409
 
-class AttendanceRepository(private val api: SonrisasApiService = RetrofitClient.api) {
+class AttendanceRepository(
+    private val api: SonrisasApiService = RetrofitClient.api,
+    private val dao: AttendanceDao = AttendanceLocal.dao,
+) {
 
     // Registra la entrada de hoy del usuario con sesion. Devuelve null si no hay usuario
     // o no se pudo obtener su turno (sin turno no hay shift_id y el backend rechaza el registro).
@@ -22,18 +29,24 @@ class AttendanceRepository(private val api: SonrisasApiService = RetrofitClient.
         val user = UserPreferencesRepository.currentUser()
         val shiftId = user?.let { firstShiftId(it.userId) }
         return if (user != null && shiftId != null) {
-            sync(
-                conflictMeansSynced = false,
-                attendance = Attendance(
-                    userId = user.userId,
-                    shiftId = shiftId,
-                    attendanceDate = LocalDate.now().toString(),
-                    checkIn = Instant.now().toString(),
-                ),
+            val attendance = Attendance(
+                userId = user.userId,
+                shiftId = shiftId,
+                attendanceDate = LocalDate.now().toString(),
+                checkIn = Instant.now().toString(),
             )
+            // Se guarda primero en el telefono: si no hay internet queda Pending y se reintenta despues.
+            dao.upsert(attendance.toEntity())
+            sync(attendance, conflictMeansSynced = false).also { dao.upsert(it.toEntity()) }
         } else {
             null
         }
+    }
+
+    // Reintenta los registros Pending guardados en el telefono. Aqui un 409 cuenta como Synced:
+    // lo mas probable es que el servidor ya lo tenga de un intento cuya respuesta se perdio.
+    suspend fun syncPending() {
+        dao.pending().forEach { dao.upsert(sync(it.toModel()).toEntity()) }
     }
 
     // Synced = el servidor lo guardo (o ya tenia ese uuid: 409, solo si conflictMeansSynced)
