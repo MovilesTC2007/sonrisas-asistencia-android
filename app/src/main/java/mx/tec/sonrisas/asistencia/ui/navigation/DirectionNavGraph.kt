@@ -1,23 +1,5 @@
 package mx.tec.sonrisas.asistencia.ui.navigation
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.NavType
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.navigation
-import androidx.navigation.navArgument
-import java.util.Map.entry
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,8 +13,25 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
+import androidx.navigation.navArgument
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.data.DaycareRepository
 import mx.tec.sonrisas.asistencia.data.remote.ApiError
@@ -308,8 +307,9 @@ private fun EstanciasListDestination(
             val (icon, message) = when (currentError) {
                 ApiError.NoConnection -> Icons.Outlined.CloudOff to "Sin conexión · No se pudieron cargar las estancias"
                 ApiError.Timeout -> Icons.Outlined.HourglassEmpty to "Está tardando · Toca para reintentar"
-                else -> Icons.Outlined.ErrorOutline to
-                    ((currentError as? ApiError.Server)?.message ?: "No se pudieron cargar las estancias")
+                else ->
+                    Icons.Outlined.ErrorOutline to
+                        ((currentError as? ApiError.Server)?.message ?: "No se pudieron cargar las estancias")
             }
             Column(
                 modifier = Modifier

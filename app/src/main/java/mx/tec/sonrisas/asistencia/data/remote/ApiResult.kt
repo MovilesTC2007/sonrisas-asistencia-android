@@ -17,12 +17,14 @@ sealed interface ApiError {
     data object Timeout : ApiError
 }
 
-class ApiException(val error: ApiError) : Exception(
+// cause guarda la excepcion original de Retrofit/OkHttp para no perderla.
+class ApiException(val error: ApiError, cause: Throwable? = null) : Exception(
     when (error) {
         is ApiError.Server -> error.message
         ApiError.NoConnection -> "Sin conexión"
         ApiError.Timeout -> "La solicitud tardó demasiado"
     },
+    cause,
 )
 
 // Envuelve una llamada al API: si truena, traduce la excepcion a un ApiException
@@ -33,9 +35,9 @@ suspend fun <T> apiCall(call: suspend () -> T): T = try {
 } catch (e: HttpException) {
     val detail = e.response()?.errorBody()?.string()
         ?.let { runCatching { Gson().fromJson(it, ErrorResponseDto::class.java).detail }.getOrNull() }
-    throw ApiException(ApiError.Server(detail ?: "Error del servidor (${e.code()})"))
+    throw ApiException(ApiError.Server(detail ?: "Error del servidor (${e.code()})"), e)
 } catch (e: SocketTimeoutException) {
-    throw ApiException(ApiError.Timeout)
+    throw ApiException(ApiError.Timeout, e)
 } catch (e: IOException) {
-    throw ApiException(ApiError.NoConnection)
+    throw ApiException(ApiError.NoConnection, e)
 }
