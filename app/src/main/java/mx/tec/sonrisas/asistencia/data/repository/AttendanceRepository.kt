@@ -113,6 +113,10 @@ class AttendanceRepository(
         Result.failure(e)
     } catch (e: HttpException) {
         Result.failure(e)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     private suspend fun firstShiftId(userId: String): String? = try {

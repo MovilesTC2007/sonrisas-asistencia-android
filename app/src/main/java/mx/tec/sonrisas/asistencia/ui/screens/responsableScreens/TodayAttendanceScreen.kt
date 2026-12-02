@@ -73,6 +73,9 @@ fun TodayAttendanceScreen(
     onFilterSelected: (TodayListFilter) -> Unit,
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
+    isLoading: Boolean = false,
+    hasError: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     val filteredEntries = when (selectedFilter) {
         TodayListFilter.Attendance -> entries.filter { it.status == AttendanceStatus.OnTime }
@@ -95,7 +98,7 @@ fun TodayAttendanceScreen(
         Spacer(Modifier.height(Spacing.md))
 
         Text(
-            text = "$dateLabel · Estancia $facilityName",
+            text = if (facilityName.isBlank()) dateLabel else "$dateLabel · Estancia $facilityName",
             style = SonrisasTextStyle.Title,
             color = InkSoft,
         )
@@ -112,7 +115,28 @@ fun TodayAttendanceScreen(
             onSelected = onFilterSelected,
         )
         Spacer(Modifier.height(Spacing.lg))
-        if (filteredEntries.isEmpty()) {
+        if (hasError) {
+            Text(
+                text = "No se pudo cargar la lista. Revisa tu conexión.",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = Spacing.xl),
+            )
+            androidx.compose.material3.TextButton(onClick = onRetry) { Text("Reintentar") }
+        } else if (isLoading) {
+            Text(
+                text = "Cargando…",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = Spacing.xxl),
+            )
+        } else if (filteredEntries.isEmpty()) {
             Text(
                 text = "No hay personas en esta lista.",
                 style = SonrisasTextStyle.Body,

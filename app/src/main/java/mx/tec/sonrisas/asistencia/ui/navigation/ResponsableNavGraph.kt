@@ -151,15 +151,7 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
     val back: () -> Unit = { navController.popBackStack() }
 
     pushComposable(ManagementRoutes.TODAY_LIST) {
-        var filter by remember { mutableStateOf(TodayListFilter.Attendance) }
-        TodayAttendanceScreen(
-            dateLabel = "Jueves 8 de octubre",
-            facilityName = "Arcoíris",
-            entries = TodayEntries,
-            selectedFilter = filter,
-            onFilterSelected = { filter = it },
-            onBackClick = back,
-        )
+        TodayListDestination(onBack = back)
     }
 
     incidenceRoutes(navController)

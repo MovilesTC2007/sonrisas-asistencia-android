@@ -65,7 +65,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 // el enum y textStyle se añadio a AttendanceStatus
 private val CalendarDayStyle = SonrisasTextStyle.Body.copy(fontSize = 16.sp, lineHeight = 20.sp)
 
-private data class DayRecord(
+internal data class DayRecord(
     val status: AttendanceStatus,
     val detail: String,
     // Quien capturo el registro (RF-09). Null = no se muestra.
@@ -74,7 +74,7 @@ private data class DayRecord(
 
 private fun dateKey(year: Int, month: Int, day: Int) = year * 10_000 + month * 100 + day
 
-private val Today = dateKey(2026, 10, 8)
+private val Today = java.time.LocalDate.now().let { dateKey(it.year, it.monthValue, it.dayOfMonth) }
 
 private val SampleRecords: Map<Int, DayRecord> = mapOf(
     dateKey(2026, 10, 1) to DayRecord(AttendanceStatus.OnTime, "Entrada 7:52 · Salida 16:03"),
@@ -113,18 +113,26 @@ private fun daysInMonth(year: Int, month: Int): Int =
         .getActualMaximum(Calendar.DAY_OF_MONTH)
 
 @Composable
-fun MyAttendanceScreen(
+internal fun MyAttendanceContent(
+    records: Map<Int, DayRecord>,
+    isLoading: Boolean,
+    hasError: Boolean,
+    onMonthShown: (year: Int, month: Int) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    initialSelectedDay: Int = 8,
+    initialYear: Int = Today / 10_000,
+    initialMonth: Int = Today / 100 % 100,
+    initialSelectedDay: Int = Today % 100,
 ) {
-    var year by rememberSaveable { mutableIntStateOf(2026) }
-    var month by rememberSaveable { mutableIntStateOf(10) }
-    var selectedDate by rememberSaveable { mutableIntStateOf(dateKey(2026, 10, initialSelectedDay)) }
+    var year by rememberSaveable { mutableIntStateOf(initialYear) }
+    var month by rememberSaveable { mutableIntStateOf(initialMonth) }
+    var selectedDate by rememberSaveable { mutableIntStateOf(dateKey(initialYear, initialMonth, initialSelectedDay)) }
+    androidx.compose.runtime.LaunchedEffect(year, month) { onMonthShown(year, month) }
 
     // Resumen del mes mostrado. "Asistencias" cuenta los días con entrada (a tiempo + retardo).
     // para este punto solo utilizar el remember y no rememberSaveable nos evita volver a filtrar los registros cuando se cambia en la recomposición
-    val monthRecords = remember(year, month) {
-        SampleRecords.filterKeys { it / 100 == year * 100 + month }.values
+    val monthRecords = remember(year, month, records) {
+        records.filterKeys { it / 100 == year * 100 + month }.values
     }
     // en si solamente hay dos tipos de retardos(como el que ella hizo conmigo cuando dijo que fue mi culpa)
     val delays = monthRecords.count {
@@ -148,6 +156,19 @@ fun MyAttendanceScreen(
             Spacer(Modifier.height(Spacing.md))
             // aplicacion de encabezado
             SonrisasTopBar(title = "Mis asistencias")
+            if (isLoading) {
+                Spacer(Modifier.height(Spacing.sm))
+                Text(text = "Cargando…", style = SonrisasTextStyle.Caption, color = InkSoft)
+            }
+            if (hasError) {
+                Spacer(Modifier.height(Spacing.sm))
+                Text(
+                    text = "No se pudo cargar tu asistencia. Revisa tu conexión.",
+                    style = SonrisasTextStyle.Caption,
+                    color = InkSoft,
+                )
+                androidx.compose.material3.TextButton(onClick = onRetry) { Text("Reintentar") }
+            }
 
             Spacer(Modifier.height(Spacing.lg))
             MonthSelector(
@@ -175,6 +196,7 @@ fun MyAttendanceScreen(
                 year = year,
                 month = month,
                 selectedDate = selectedDate,
+                records = records,
                 onDayClick = { selectedDate = it },
             )
 
@@ -207,7 +229,7 @@ fun MyAttendanceScreen(
             }
 
             Spacer(Modifier.height(Spacing.xl))
-            SelectedDayRow(date = selectedDate)
+            SelectedDayRow(date = selectedDate, records = records)
             Spacer(Modifier.height(Spacing.xxl))
         }
         // eliminacion de la navbar
@@ -261,6 +283,7 @@ private fun AttendanceCalendar(
     year: Int,
     month: Int,
     selectedDate: Int,
+    records: Map<Int, DayRecord>,
     onDayClick: (Int) -> Unit,
 ) {
     val offset = firstWeekdayOffset(year, month)
@@ -296,7 +319,7 @@ private fun AttendanceCalendar(
                             val key = dateKey(year, month, day)
                             CalendarDayCell(
                                 day = day,
-                                record = SampleRecords[key],
+                                record = records[key],
                                 isSelected = key == selectedDate,
                                 isToday = key == Today,
                                 isFuture = key > Today,
@@ -391,7 +414,7 @@ private fun StatusLegend() {
 }
 
 @Composable
-private fun SelectedDayRow(date: Int) {
+private fun SelectedDayRow(date: Int, records: Map<Int, DayRecord>) {
     val year = date / 10_000
     val month = date / 100 % 100
     val day = date % 100
@@ -400,7 +423,7 @@ private fun SelectedDayRow(date: Int) {
         append("$weekday $day ${MonthAbbr[month - 1]}")
         if (date == Today) append(" · Hoy")
     }
-    val record = SampleRecords[date]
+    val record = records[date]
     val subtitle = record?.detail ?: if (date > Today) "Aún no hay registros" else "Sin registro"
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -449,7 +472,11 @@ private fun SelectedDayRow(date: Int) {
 @Composable
 private fun MyAttendanceTodayPreview() {
     SonrisasAsistenciasTheme {
-        MyAttendanceScreen()
+        MyAttendanceContent(
+            records = SampleRecords, isLoading = false, hasError = false,
+            onMonthShown = { _, _ -> }, onRetry = {},
+            initialYear = 2026, initialMonth = 10, initialSelectedDay = 8,
+        )
     }
 }
 
@@ -457,6 +484,10 @@ private fun MyAttendanceTodayPreview() {
 @Composable
 private fun MyAttendanceDelayPreview() {
     SonrisasAsistenciasTheme {
-        MyAttendanceScreen(initialSelectedDay = 6)
+        MyAttendanceContent(
+            records = SampleRecords, isLoading = false, hasError = false,
+            onMonthShown = { _, _ -> }, onRetry = {},
+            initialYear = 2026, initialMonth = 10, initialSelectedDay = 6,
+        )
     }
 }
