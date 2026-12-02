@@ -24,9 +24,6 @@ interface SonrisasApiService {
     @GET("positions/{positionId}")
     suspend fun getPosition(@Path("positionId") positionId: String): PositionResponseDto
 
-    @GET("daycares/{daycareId}")
-    suspend fun getDaycare(@Path("daycareId") daycareId: String): DaycareResponseDto
-
     @GET("daycares/{daycareId}/personnel")
     suspend fun getDaycarePersonnel(@Path("daycareId") daycareId: String): List<StaffIdDto>
 

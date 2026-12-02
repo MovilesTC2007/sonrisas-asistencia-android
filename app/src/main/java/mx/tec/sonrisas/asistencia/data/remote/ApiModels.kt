@@ -36,8 +36,6 @@ data class StaffDto(
     @SerializedName("is_active") val isActive: Boolean,
 )
 
-data class DaycareResponseDto(val name: String)
-
 // Las funciones SQL escalares del backend se devuelven como {"<nombre_funcion>": valor}.
 data class RoleResponseDto(@SerializedName("get_roles_description") val description: String)
 data class PositionResponseDto(@SerializedName("get_position_description") val description: String)

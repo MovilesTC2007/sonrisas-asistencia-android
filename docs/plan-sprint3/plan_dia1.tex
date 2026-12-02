@@ -1,0 +1,83 @@
+\documentclass[12pt]{article}
+\usepackage{tecstyle}
+\usepackage{seqsplit}
+\addbibresource{references.bib}
+
+% \code{...}: como \texttt pero con puntos de ruptura entre caracteres, para
+% rutas de archivo e identificadores largos que de otro modo no caben en la línea.
+\newcommand{\code}[1]{\texttt{\seqsplit{#1}}}
+
+\tecsetup{
+  tipo       = {Proyecto},
+  titulo     = {Plan de \tecdestacar{hoy} --- Lunes 30 de noviembre},
+  titulocorto= {Plan de hoy -- Sonrisas de Cristal},
+  clase      = {Desarrollo de aplicaciones móviles},
+  profesor   = {},
+  periodo    = {JD2026},
+  estudiante = {Los papus pro},
+  matricula  = {},
+  campus     = {Monterrey},
+  fecha      = {30 de noviembre de 2026},
+}
+
+\begin{document}
+\tectitlepage
+
+\section*{Qué se hace hoy y por qué}
+Hoy conectamos las \textbf{pantallas principales de Administrador} a datos reales y resolvemos los \textbf{problemas críticos del PR de login (\href{https://github.com/MovilesTC2007/sonrisas-asistencia-android/pull/21}{\#21})}, porque ambos bloquean la demostración de hoy con el stakeholder. Todas las rutas de archivo son del repositorio \href{https://github.com/MovilesTC2007/sonrisas-asistencia-android}{\code{sonrisas-asistencia-android}}. El plan completo del sprint (días 2 a 5 y estándares de calidad) está en \texttt{plan\_sprint3.tex}; este documento es solo la tarea de hoy.
+
+\hrule
+\medskip
+
+\subsection*{\textcolor{red}{Urgente --- Nicté (\href{https://github.com/Nicte286}{Nicte286})}}
+El despliegue de Grafana está caído y se llevó entre todos los demás servicios del backend. Es el error señalado en el sprint pasado: debe quedar resuelto hoy, antes que cualquier otra tarea.
+\begin{itemize}
+  \item Ya no hay VM disponible: el servicio debe quedar desplegado en un proveedor en línea (ej. Grafana Cloud u otra alternativa gestionada), no en infraestructura propia administrada a mano.
+  \item No bloquea la demo de hoy con el stakeholder, pero sí es de resolución obligatoria: mientras no esté resuelto, el equipo no tiene visibilidad de errores en producción.
+  \item \textbf{Entregable:} mostrar al equipo evidencia de que el servicio funciona --- capturas o demo en vivo del dashboard recibiendo datos reales del backend ya desplegado.
+\end{itemize}
+
+\subsection*{Jorge (\href{https://github.com/jorgenavarro13}{jorgenavarro13}) --- feedback de la revisión del PR \#21}
+\begin{itemize}
+  \item \code{AndroidManifest.xml}: \code{allowBackup="true"} pasa a \texttt{false} (nombre/correo del empleado no deben copiarse sin cifrar a la cuenta de Google del usuario; M9: \textit{Insecure Data Storage}).
+  \item \code{data/AuthRepository.kt}: agregar \code{POST auth/logout} a \code{data/remote/SonrisasApiService.kt} y llamarlo dentro de \texttt{runCatching}, para que \texttt{logout()} invalide también la sesión en el backend.
+  \item \code{data/local/TokenStore.kt}: exponer un \texttt{StateFlow} de ``sesión expirada'' que \code{ui/navigation/SonrisasApp.kt} observe, validando al arrancar con \code{GET /users/me} o el \texttt{exp} del JWT (hoy \texttt{hasSession()} solo revisa existencia del token, no vigencia).
+  \item \code{network/HttpClientProvider.kt} y \code{network/AuthInterceptor.kt}: migrar \texttt{BASE\_URL} a HTTPS vía \code{network\_security\_config} en \code{src/debug/} (debug) y túnel de Cloudflare (release), con \texttt{buildConfigField} por \textit{build type}.
+  \item \code{network/HttpClientProvider.kt}: configurar \textit{timeouts} explícitos del \texttt{OkHttpClient}.
+\end{itemize}
+
+\subsection*{Mariana (\href{https://github.com/elioid}{elioid}) --- pantalla principal de Administrador \textit{(nueva en el repo)}}
+\begin{itemize}
+  \item Archivo: \code{ui/screens/direccionScreens/ManagementDashboardScreen.kt} --- es el \textit{home} del rol Administrador (\texttt{UserRole.Direccion}), registrado en \code{ui/navigation/DirectionNavGraph.kt} bajo \texttt{SonrisasTab.Inicio}.
+  \item Tarea: reemplazar los datos de ejemplo de \code{ui/navigation/MockData.kt} por datos reales del backend. Es la primera pantalla que se muestra en la demo de hoy.
+  \item Contexto: no existe \textit{ViewModel} todavía en el proyecto; el único patrón de capa de datos existente es \code{data/AuthRepository.kt} llamado directo desde la UI --- puede replicar ese mismo patrón simple, sin introducir arquitectura nueva hoy.
+\end{itemize}
+
+\subsection*{Fernando (\href{https://github.com/a00841135}{a00841135}) --- API de Asistencia + base de sincronización offline \textit{(nuevo en el repo)}}
+\begin{itemize}
+  \item Pantallas a conectar: \code{ui/screens/empleadoScreens/AttendanceScreen.kt} y \code{AttendanceConfirmationScreen.kt}.
+  \item No existe todavía una entidad \texttt{Attendance} ni base de datos \textit{Room} en el proyecto (solo \code{data/local/TokenStore.kt} y \code{UserPreferencesRepository.kt} para sesión). Es trabajo nuevo.
+  \item Los DTOs del API van en \code{data/remote/ApiModels.kt} (patrón \texttt{@SerializedName} por \textit{snake\_case} del backend) y los endpoints en \code{data/remote/SonrisasApiService.kt}.
+  \item Tarea de hoy: dejar la entidad de \texttt{Attendance} con \texttt{UUID} propio y estado de sincronización (RF-08), pensando en que el registro debe poder crearse sin internet.
+\end{itemize}
+
+\subsection*{Erick (\href{https://github.com/eriktor37}{eriktor37}) --- Estancias/Ubicación del Administrador}
+\begin{itemize}
+  \item Archivos: \code{ui/screens/direccionScreens/EstanciasListScreen.kt} y \code{EstanciaDetailScreen.kt}.
+  \item Tarea: reemplazar los datos de ejemplo (\code{ui/navigation/MockData.kt}) por llamadas reales al API, cubriendo los estados ya contemplados en los mockups: error, sin conexión, retardo y fuera de rango.
+  \item Rutas registradas en \code{ui/navigation/DirectionNavGraph.kt}, bajo \code{SonrisasTab.Estancias}.
+\end{itemize}
+
+\subsection*{Valente (\href{https://github.com/Valiente5tr}{Valiente5tr}) --- navegación + Reportes del Administrador}
+\begin{itemize}
+  \item Archivo: \code{ui/screens/direccionScreens/ReportsScreen.kt} (ruta \code{SonrisasRoutes.REPORTS\_HOME}, tab \code{SonrisasTab.Reportes} en \code{DirectionNavGraph.kt}).
+  \item Conectar a datos reales y revisar que la navegación entre tabs del rol \texttt{Direccion} (\code{ui/navigation/SonrisasDestinations.kt}) no se rompa al dejar de usar mocks.
+  \item Apoyo puntual a Jorge en \code{network\_security\_config}/\textit{build types} si lo requiere durante el día --- fue quien identificó el problema en la revisión del PR \#21.
+\end{itemize}
+
+\hrule
+\medskip
+
+\textit{Nota de contexto (no bloqueante hoy):} la app debe poder operar sin internet incluso trabajando directo con Room; falta definir cuándo/dónde se encola una acción hecha offline para sincronizar al volver la conexión. Se retoma después de cerrar las llamadas correctas al API.
+
+\end{document}

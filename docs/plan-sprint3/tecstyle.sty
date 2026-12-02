@@ -1,0 +1,190 @@
+% tecstyle.sty — Estilo de reportes académicos del Tecnológico de Monterrey
+% Uso:  \usepackage{tecstyle}  +  \tecsetup{...}  +  \tectitlepage
+% Compilar con: latexmk -pdf  (pdflatex + biber)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{tecstyle}[2026/10/10 v1.2 Estilo Tec (portada editorial)]
+
+% ---------------------------------------------------------------------------
+% Idioma y tipografía
+% ---------------------------------------------------------------------------
+\RequirePackage[T1]{fontenc}
+% es-noshorthands: evita que < > " se vuelvan activos (rompen TikZ).
+% es-tabla: "Tabla" en vez de "Cuadro". es-nodecimaldot: no altera el punto decimal en matemáticas.
+\RequirePackage[spanish,es-noshorthands,es-tabla,es-nodecimaldot]{babel}
+\RequirePackage[sc]{mathpazo}   % matemáticas compatibles con Palatino
+\RequirePackage{tgpagella}      % texto: TeX Gyre Pagella (versalitas reales)
+\RequirePackage{microtype}
+\RequirePackage{csquotes}       % \enquote{...} -> «...» según babel
+
+% ---------------------------------------------------------------------------
+% Página
+% ---------------------------------------------------------------------------
+\RequirePackage[letterpaper,margin=1in,headheight=28pt,headsep=18pt]{geometry}
+\RequirePackage[parfill]{parskip} % separa párrafos con espacio: no usar \smallskip
+\RequirePackage{xcolor}
+\definecolor{tecblue}{HTML}{0033A0}
+\definecolor{tecyellow}{HTML}{F2A900}
+\definecolor{tecink}{HTML}{141B2D}
+\definecolor{tecsub}{HTML}{3A4359}
+\definecolor{tecgray}{HTML}{5A6275}
+\definecolor{tecrule}{HTML}{C9CEDA}
+
+\RequirePackage{graphicx}
+\RequirePackage{float}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+% Columna de texto alineada a la izquierda para tablas: L{0.3\linewidth}.
+% En columnas angostas el texto justificado produce huecos ("Underfull \hbox").
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.25}
+\RequirePackage{enumitem}
+\RequirePackage{caption}
+\RequirePackage{tikz}
+\RequirePackage{titlesec}
+\RequirePackage{fancyhdr}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlist[itemize,1]{label=\textcolor{tecblue}{\small\textbullet}}
+\setlist[itemize,2]{label=\textcolor{tecgray}{--}}
+\captionsetup{font=small,labelfont={bf,color=tecblue},labelsep=period}
+
+% ---------------------------------------------------------------------------
+% Títulos de sección: misma familia serif, número en azul Tec
+% ---------------------------------------------------------------------------
+\titleformat{\section}{\normalfont\Large\bfseries\color{tecink}}{\textcolor{tecblue}{\thesection}}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{tecink}}{\textcolor{tecblue}{\thesubsection}}{0.8em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\itshape\color{tecsub}}{\thesubsubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus .5ex minus .2ex}{1.2ex}
+\titlespacing*{\subsection}{0pt}{1.8ex plus .4ex minus .2ex}{0.8ex}
+
+% ---------------------------------------------------------------------------
+% Bibliografía (APA 7 en español)
+% ---------------------------------------------------------------------------
+\RequirePackage[style=apa,backend=biber]{biblatex}
+% Bibliografía en el índice. Si aún no hay citas (documento nuevo) no imprime nada
+% y no emite el aviso "Empty bibliography".
+\newcommand{\tecbibliografia}{%
+  \begingroup\let\blx@warn@bibempty\relax\printbibliography[heading=bibintoc]\endgroup}
+
+% ---------------------------------------------------------------------------
+% Metadatos del documento:  \tecsetup{clave=valor, ...}
+% ---------------------------------------------------------------------------
+\pgfkeys{/tec/.is family,/tec,
+  tipo/.store in=\tec@tipo,
+  titulo/.store in=\tec@titulo,
+  titulocorto/.store in=\tec@titulocorto,
+  subtitulo/.store in=\tec@subtitulo,
+  clase/.store in=\tec@clase,
+  profesor/.store in=\tec@profesor,
+  tutor/.store in=\tec@tutor,
+  periodo/.store in=\tec@periodo,
+  estudiante/.store in=\tec@estudiante,
+  matricula/.store in=\tec@matricula,
+  campus/.store in=\tec@campus,
+  fecha/.store in=\tec@fecha,
+  logo/.store in=\tec@logo,
+}
+\newcommand{\tecsetup}[1]{\pgfkeys{/tec,#1}}
+\tecsetup{tipo=Reporte, titulo={}, titulocorto={}, subtitulo={}, clase={},
+  profesor={}, tutor={}, periodo={}, estudiante={}, matricula={},
+  campus=Monterrey, fecha={\today}, logo=Logo_Tec_Monterrey.png}
+
+% Resalta una palabra del título en azul Tec:  titulo={Reflexión de sentido \tecdestacar{humano}}
+\newcommand{\tecdestacar}[1]{\textcolor{tecblue}{#1}}
+
+% ---------------------------------------------------------------------------
+% Encabezado y pie
+% ---------------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{tecgray}\textsc{\tec@estudiante}}
+\fancyhead[R]{\small\color{tecgray}\textsc{\tec@tipo}\ \textperiodcentered\ \tec@headtitle}
+\fancyfoot[R]{\small\color{tecink}\thepage}
+\renewcommand{\headrule}{{\color{tecrule}\hrule height 0.4pt}}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\small\color{tecink}\thepage}\renewcommand{\headrule}{}}
+% En el encabezado el resaltado azul del título se ignora.
+\newcommand{\tec@headtitle}{{\let\tecdestacar\@firstofone\ifx\tec@titulocorto\@empty\tec@titulo\else\tec@titulocorto\fi}}
+
+% ---------------------------------------------------------------------------
+% Portada editorial
+% ---------------------------------------------------------------------------
+\newcommand{\tec@label}[1]{{\fontsize{11}{13}\selectfont\color{tecgray}\textsc{\MakeLowercase{#1}}}}
+% \tec@cell{etiqueta}{valor}{color de regla}{grosor}
+\newcommand{\tec@cell}[4]{%
+  \begin{minipage}[t]{\tec@cellw}%
+    {\color{#3}\rule{\linewidth}{#4}}\par\vspace{5pt}%
+    \tec@label{#1}\par\vspace{2pt}%
+    {\fontsize{12.5}{15}\selectfont\color{tecink}\raggedright #2\par}%
+  \end{minipage}}
+\newlength{\tec@cellw}
+\newlength{\tec@gap}
+
+\newcommand{\tectitlepage}{%
+  \ifx\tec@subtitulo\@empty\let\tec@subtitulo\tec@clase\fi
+  \hypersetup{pdftitle={\tec@titulo}, pdfauthor={\tec@estudiante}, pdfsubject={\tec@clase}}%
+  \pagenumbering{alph}% evita el aviso de destino duplicado "page.1"
+  \begin{titlepage}
+  \thispagestyle{empty}%
+  \setlength{\tec@gap}{0.33in}%
+  \setlength{\tec@cellw}{\dimexpr(\paperwidth-1.5in-2\tec@gap)/3\relax}%
+  \begin{tikzpicture}[remember picture,overlay]
+    % Encabezado: logo + campus/periodo + regla
+    \node[anchor=north west,inner sep=0] at ([shift={(0.75in,-0.75in)}]current page.north west)
+      {\includegraphics[width=2.5in]{\tec@logo}};
+    \node[anchor=north east,inner sep=0,align=right,text=tecsub] at ([shift={(-0.75in,-0.79in)}]current page.north east)
+      {\tec@label{Campus \tec@campus}\\[1pt]\tec@label{Periodo \tec@periodo}};
+    \draw[tecink,line width=0.5pt] ([shift={(0.75in,-1.62in)}]current page.north west) -- ([shift={(-0.75in,-1.62in)}]current page.north east);
+    % Bloque de título
+    % Nota: el texto va dentro de un minipage; con "text width" de TikZ, un \fontsize
+    % cambiado dentro del nodo conserva el espacio entre palabras del tamaño anterior.
+    \node[anchor=north west,inner sep=0] at ([shift={(0.75in,-3.4in)}]current page.north west) {%
+      \begin{minipage}[t]{6.4in}%
+      {\color{tecyellow}\rule{0.15in}{0.15in}}\hspace{9pt}%
+      {\fontsize{13}{15}\selectfont\bfseries\color{tecblue}\textsc{\MakeLowercase{\tec@tipo}}}\par
+      \vspace{18pt}%
+      {\fontsize{50}{52}\selectfont\bfseries\color{tecink}\raggedright\tec@titulo\par}%
+      \vspace{26pt}%
+      {\color{tecblue}\rule{1in}{0.0625in}}\par
+      \vspace{20pt}%
+      \parbox{5.4in}{\raggedright\fontsize{15}{20}\selectfont\itshape\color{tecsub}\tec@subtitulo}%
+      \end{minipage}%
+    };
+    % Datos: rejilla de 3 columnas anclada abajo
+    \node[anchor=south west,inner sep=0] at ([shift={(0.75in,1in)}]current page.south west) {%
+      \begin{minipage}[b]{\dimexpr\paperwidth-1.5in\relax}%
+      \tec@cell{Estudiante}{\tec@estudiante}{tecblue}{1.5pt}\hspace{\tec@gap}%
+      \tec@cell{Matrícula}{\tec@matricula}{tecrule}{0.6pt}\hspace{\tec@gap}%
+      \tec@cell{Profesor}{\tec@profesor}{tecrule}{0.6pt}\par\vspace{18pt}%
+      \tec@cell{Campus}{\tec@campus}{tecrule}{0.6pt}\hspace{\tec@gap}%
+      \tec@cell{Periodo}{\tec@periodo}{tecrule}{0.6pt}\hspace{\tec@gap}%
+      \tec@cell{Fecha de entrega}{\tec@fecha}{tecrule}{0.6pt}%
+      \ifx\tec@tutor\@empty\else\par\vspace{18pt}\tec@cell{Tutor}{\tec@tutor}{tecrule}{0.6pt}\fi
+      \end{minipage}%
+    };
+    % Franjas inferiores
+    \fill[tecblue] (current page.south west) rectangle ([shift={(0,0.146in)}]current page.south east);
+    \fill[tecyellow] ([shift={(0,0.146in)}]current page.south west) rectangle ([shift={(2.83in,0.208in)}]current page.south west);
+  \end{tikzpicture}
+  \end{titlepage}
+  \pagenumbering{arabic}%
+}
+
+% ---------------------------------------------------------------------------
+% Enlaces y referencias cruzadas (cargar al final)
+% ---------------------------------------------------------------------------
+\RequirePackage{xurl}
+\RequirePackage[colorlinks=true,linkcolor=tecblue,citecolor=tecblue,urlcolor=tecblue,
+  bookmarksnumbered=true]{hyperref}
+\RequirePackage[spanish,noabbrev]{cleveref}
+\crefname{section}{sección}{secciones}
+\Crefname{section}{Sección}{Secciones}
+\crefname{subsection}{sección}{secciones}
+\Crefname{subsection}{Sección}{Secciones}
+\crefname{subsubsection}{sección}{secciones}
+\Crefname{subsubsection}{Sección}{Secciones}
+% Coherente con es-tabla (el título dice "Tabla", cleveref diría "cuadro")
+\crefname{table}{tabla}{tablas}
+\Crefname{table}{Tabla}{Tablas}
+
+\endinput

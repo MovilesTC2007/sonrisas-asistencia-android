@@ -1,0 +1,9 @@
+\babel@toc {spanish}{}\relax 
+\contentsline {section}{\numberline {1}Propósito de este documento}{2}{section.1}%
+\contentsline {section}{\numberline {2}Equipo y contexto de cada integrante}{2}{section.2}%
+\contentsline {section}{\numberline {3}Día 1 --- Lunes 30 de noviembre: pantallas principales y problemas críticos}{5}{section.3}%
+\contentsline {section}{\numberline {4}Día 2 --- Martes 1 de diciembre: pantallas y funciones secundarias}{6}{section.4}%
+\contentsline {section}{\numberline {5}Día 3 --- Miércoles 2 de diciembre: pruebas y demostración con el socio formador}{7}{section.5}%
+\contentsline {section}{\numberline {6}Día 4 --- Jueves 3 de diciembre: refinamiento y detalles}{7}{section.6}%
+\contentsline {section}{\numberline {7}Día 5 --- Viernes 4 de diciembre: entrega final}{7}{section.7}%
+\contentsline {section}{\numberline {8}Estándares mínimos de calidad}{7}{section.8}%

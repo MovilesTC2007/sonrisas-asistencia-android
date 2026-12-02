@@ -1,0 +1,191 @@
+\documentclass[12pt]{article}
+\usepackage{tecstyle}
+\usepackage{seqsplit}
+\addbibresource{references.bib}
+
+% \code{...}: como \texttt pero con puntos de ruptura entre caracteres, para
+% rutas de archivo e identificadores largos que de otro modo no caben en la línea.
+\newcommand{\code}[1]{\texttt{\seqsplit{#1}}}
+
+\tecsetup{
+  tipo       = {Proyecto},
+  titulo     = {Plan de trabajo \tecdestacar{Sprint 3}},
+  titulocorto= {Plan Sprint 3 -- Sonrisas de Cristal},
+  clase      = {Desarrollo de aplicaciones móviles},
+  profesor   = {[PROFESOR]},
+  periodo    = {JD2026},
+  estudiante = {Equipo Sonrisas de Cristal},
+  matricula  = {[MATRÍCULA]},
+  campus     = {Monterrey},
+  fecha      = {30 de noviembre de 2026},
+}
+
+\begin{document}
+\tectitlepage
+\tableofcontents
+\clearpage
+
+\section{Propósito de este documento}
+\label{sec:proposito}
+
+Este documento distribuye el trabajo de la semana del Sprint 3 entre el equipo, con el contexto de código necesario para que cada integrante sepa exactamente dónde trabajar, incluso quienes no han tocado ciertas partes del repositorio. Todas las referencias son al repositorio \href{https://github.com/MovilesTC2007/sonrisas-asistencia-android}{\code{MovilesTC2007/sonrisas-asistencia-android}}.
+
+El objetivo de hoy, lunes 30 de noviembre, es avanzar las pantallas principales del perfil Administrador (rol \texttt{Direccion} en código) y resolver los problemas críticos señalados en la revisión del \textit{pull request} de login (\href{https://github.com/MovilesTC2007/sonrisas-asistencia-android/pull/21}{\#21}), ya que bloquean la demostración de hoy y las pruebas de seguridad.
+
+\section{Equipo y contexto de cada integrante}
+\label{sec:equipo}
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{llp{6cm}}
+    \toprule
+    \textbf{Persona} & \textbf{GitHub} & \textbf{Frente principal} \\
+    \midrule
+    Jorge & \href{https://github.com/jorgenavarro13}{\texttt{jorgenavarro13}} & Auth/Login, seguridad y hardening de red \\
+    Nicté & \href{https://github.com/Nicte286}{\texttt{Nicte286}} & Grafana/observabilidad + pantallas de Responsable \\
+    Erick & \href{https://github.com/eriktor37}{\texttt{eriktor37}} & Estancias / ubicación (Administrador) \\
+    Valente (Valentín) & \href{https://github.com/Valiente5tr}{\texttt{Valiente5tr}} & Navegación + Reportes (Administrador) \\
+    Fernando & \href{https://github.com/a00841135}{\texttt{a00841135}} & Asistencia (attendance) + sincronización offline \\
+    Mariana & \href{https://github.com/elioid}{\texttt{elioid}} & Pantallas principales de Administrador \\
+    \bottomrule
+  \end{tabular}
+  \caption{Asignación de frentes por integrante.}
+  \label{tab:equipo}
+\end{table}
+
+A continuación, el contexto específico de cada frente. Todas las pantallas del perfil Administrador viven en el mismo paquete de código, \code{ui/screens/direccionScreens/}, y se conectan en \code{ui/navigation/DirectionNavGraph.kt}; el rol se identifica en código como \code{UserRole.Direccion}.
+
+\subsection*{\textcolor{red}{Nicté --- Grafana (urgente, error arrastrado del sprint pasado) + pantallas de Responsable}}
+Nicté es quien más ha trabajado las pantallas del perfil Responsable (PRs \href{https://github.com/MovilesTC2007/sonrisas-asistencia-android/pull/16}{\#16}, \href{https://github.com/MovilesTC2007/sonrisas-asistencia-android/pull/19}{\#19}), así que ya conoce el paquete \code{ui/screens/responsableScreens/} (\code{ResponsableHomeScreen}, \texttt{StaffScreen}, \code{TodayAttendanceScreen}, etc.) y su grafo en \code{ui/navigation/ResponsableNavGraph.kt}. Grafana es infraestructura del backend (repositorio \code{sonrisas-cristal-backend}), fuera de este repositorio de Android.
+
+\textcolor{red}{\textbf{Este es el error señalado en el sprint pasado y debe quedar resuelto esta semana.}} Ya no se cuenta con la VM donde corría el servicio, así que Grafana debe quedar desplegado en un servicio en línea (p.~ej. Grafana Cloud u otra alternativa gestionada), no en infraestructura propia administrada a mano. No es ``urgente'' en el sentido de bloquear la demo de hoy con el stakeholder, pero sí es de resolución obligatoria porque su caída se llevó entre todos los demás servicios del backend; mientras no esté resuelto, el equipo sigue sin visibilidad de errores en producción durante el resto del sprint.
+
+\subsection*{Erick --- Estancias/Ubicación del Administrador}
+Erick ha trabajado principalmente en \code{ui/screens/} y \code{ui/components/} en general, por lo que conoce bien los componentes compartidos. Su frente de esta semana son las pantallas de Estancias dentro del perfil Administrador:
+\begin{itemize}
+  \item \code{ui/screens/direccionScreens/EstanciasListScreen.kt} --- listado de estancias (grupos/salones).
+  \item \code{ui/screens/direccionScreens/EstanciaDetailScreen.kt} --- detalle de una estancia.
+  \item \code{ui/screens/direccionScreens/PersonDetailScreen.kt} --- detalle de una persona dentro de una estancia.
+  \item \code{ui/screens/direccionScreens/ChangeHistoryScreen.kt} y \code{ChangeEventDetailScreen.kt} --- historial de cambios de estancia.
+\end{itemize}
+Estas pantallas ya existen con datos de ejemplo (\code{ui/navigation/MockData.kt}); el trabajo es reemplazar esos datos de ejemplo por llamadas reales al API, respetando los estados que ya contemplan los mockups del documento de requerimientos: error, sin conexión, retardo y fuera de rango. Las rutas de navegación están registradas en \code{ui/navigation/DirectionNavGraph.kt}, bajo \code{SonrisasTab.Estancias}.
+
+\subsection*{Valente --- Navegación + Reportes del Administrador}
+Valente es quien más ha tocado la navegación del proyecto (11 commits en \code{ui/navigation/}) y ha trabajado en los tres perfiles, por lo que es el punto de referencia del equipo para dudas de rutas y grafos de navegación. Su frente esta semana:
+\begin{itemize}
+  \item \code{ui/screens/direccionScreens/ReportsScreen.kt} y \code{StatisticsScreen.kt} --- pantallas principales de Reportes (ruta \code{SonrisasRoutes.REPORTS\_HOME}, tab \code{SonrisasTab.Reportes} en \code{DirectionNavGraph.kt}).
+  \item \code{ui/screens/direccionScreens/ExportReportScreen.kt} --- exportación de reportes.
+  \item Revisar que la navegación entre tabs del rol \texttt{Direccion} (\code{ui/navigation/SonrisasDestinations.kt}) no se rompa al conectar datos reales.
+\end{itemize}
+Además, por su comentario en la revisión del PR \#21, le corresponde apoyar en la configuración de \code{network\_security\_config} y los \textit{build types} (ver \S\ref{sec:dia1}, tarea de Jorge) cuando Jorge lo requiera, ya que fue quien identificó el problema.
+
+\subsection*{Fernando --- Asistencia y sincronización offline \textit{(nuevo en el repo)}}
+Fernando aún no tiene commits en este repositorio, así que esta sección es más detallada. El módulo de Asistencia vive en:
+\begin{itemize}
+  \item \code{ui/screens/empleadoScreens/AttendanceScreen.kt} --- pantalla donde el empleado marca asistencia.
+  \item \code{ui/screens/empleadoScreens/AttendanceConfirmationScreen.kt} --- confirmación tras marcar.
+  \item \code{ui/screens/empleadoScreens/MyAttendanceScreen.kt} --- historial propio del empleado.
+  \item \code{ui/screens/responsableScreens/TodayAttendanceScreen.kt} y \code{CorrectRecordScreen.kt} --- vista del responsable sobre la asistencia del día y corrección de registros.
+\end{itemize}
+Puntos importantes de contexto:
+\begin{itemize}
+  \item Hoy estas pantallas usan datos de ejemplo; no existe todavía una entidad \texttt{Attendance} en el proyecto (no hay base de datos \textit{Room} configurada aún, solo \code{data/local/TokenStore.kt} y \code{data/local/UserPreferencesRepository.kt} para sesión y preferencias). Es trabajo nuevo, no una modificación de algo existente.
+  \item El modelo de datos que viaja hacia/desde el backend se define en \code{data/remote/ApiModels.kt} (sigue el patrón \texttt{UserDto}, \texttt{LoginRequestDto}, etc., usando \texttt{@SerializedName} porque el backend usa \textit{snake\_case}); los endpoints se declaran en \code{data/remote/SonrisasApiService.kt} siguiendo el mismo patrón que el login.
+  \item Para que la asistencia funcione sin internet, el registro debe guardarse primero en Room con un \texttt{UUID} propio y un campo de estado de sincronización (RF-08 del documento de requerimientos), y marcar además quién capturó el registro (RF-09, relevante si un responsable registra por un empleado).
+  \item Como referencia de patrón de capa de datos, revisar \code{data/AuthRepository.kt}: es el único \textit{Repository} que existe hoy en el proyecto y muestra cómo se combina \texttt{TokenStore} (local) con \code{SonrisasApiService} (remoto).
+\end{itemize}
+
+\subsection*{Mariana --- Pantallas principales de Administrador \textit{(nueva en el repo)}}
+Mariana tampoco tiene commits previos en este repositorio. Su frente es la pantalla de inicio del perfil Administrador:
+\begin{itemize}
+  \item \code{ui/screens/direccionScreens/ManagementDashboardScreen.kt} --- es el \textit{home} del rol \texttt{Direccion}; se registra como la pantalla de entrada en \code{ui/navigation/DirectionNavGraph.kt} bajo \code{SonrisasTab.Inicio}.
+  \item \code{ui/screens/direccionScreens/DireccionProfileScreen.kt} --- perfil del administrador (tab \code{SonrisasTab.Perfil}).
+  \item \code{ui/screens/direccionScreens/NewResponsableScreen.kt} y \code{TransferAccountScreen.kt} --- alta y transferencia de cuentas de responsables, accesibles desde el dashboard.
+\end{itemize}
+Es la pantalla que se muestra primero en la demostración de hoy con el stakeholder, así que su prioridad es que el \textit{dashboard} muestre información real (conteos, resumen) en vez de los datos de ejemplo de \texttt{MockData.kt}. Como no hay \textit{ViewModel} todavía en ninguna pantalla del proyecto (el patrón más cercano es \code{AuthRepository.kt} llamado directamente desde la UI), puede replicar ese mismo patrón simple por ahora: no es necesario introducir arquitectura nueva esta semana.
+
+\section{Día 1 --- Lunes 30 de noviembre: pantallas principales y problemas críticos}
+\label{sec:dia1}
+
+\subsection*{\textcolor{red}{Urgente --- Nicté}}
+El despliegue del servicio de Grafana está roto: se cayó y se llevó entre todos los demás servicios del backend. Es el error señalado en el sprint pasado y debe quedar resuelto esta semana, \textbf{antes que las demás tareas del día}. Como ya no hay VM disponible, el servicio debe quedar desplegado en un proveedor en línea (no infraestructura propia). Al cerrar la tarea, Nicté debe mostrar al equipo evidencia de que el servicio funciona: capturas o una demo en vivo del dashboard de Grafana recibiendo datos reales del backend ya desplegado.
+
+\subsection*{Jorge --- feedback de la revisión del PR \#21 (login)}
+\begin{itemize}
+  \item \code{AndroidManifest.xml}: \code{allowBackup="true"} pasa a \texttt{false}. El nombre y correo del empleado no deben poder copiarse sin cifrar a la cuenta de Google del usuario (clasificación M9: \textit{Insecure Data Storage}).
+  \item \code{data/AuthRepository.kt}: \texttt{logout()} solo borra el token local. Agregar \code{POST auth/logout} a \code{data/remote/SonrisasApiService.kt} y llamarlo dentro de \texttt{runCatching} para invalidar también en el backend.
+  \item \code{data/local/TokenStore.kt}: no hay reacción a sesión vencida o rechazada (el token dura 30 min y \texttt{hasSession()} solo revisa existencia, no vigencia). Exponer un \texttt{StateFlow} de ``sesión expirada'' que \code{ui/navigation/SonrisasApp.kt} observe, validando al arrancar con \code{GET /users/me} o leyendo el \texttt{exp} del JWT.
+  \item \code{network/HttpClientProvider.kt} y \code{network/AuthInterceptor.kt}: migrar \texttt{BASE\_URL} de \code{http://10.0.2.2:8000/} a HTTPS, usando \code{network\_security\_config} en \code{src/debug/} (certificado local en \code{res/raw}) y la URL del túnel de Cloudflare en \textit{release}, con un \code{buildConfigField} distinto por \textit{build type}; retirar el permiso de tráfico claro fuera de \code{src/debug/}.
+  \item \code{network/HttpClientProvider.kt}: configurar \textit{timeouts} explícitos en el \texttt{OkHttpClient} (el login hace dos llamadas seguidas y, con mala red, el usuario puede pensar que la app está trabada).
+\end{itemize}
+
+\subsection*{Mariana}
+Conectar \code{ManagementDashboardScreen.kt} (home del rol Administrador) a datos reales del backend, reemplazando \texttt{MockData.kt}. Ver contexto completo en \S\ref{sec:equipo}.
+
+\subsection*{Fernando}
+Crear la integración de la API de Asistencia y la base de la sincronización offline: entidad con \texttt{UUID} y estado de sincronización (RF-08). Ver contexto completo en \S\ref{sec:equipo}, incluyendo que este módulo parte de cero (no hay Room configurado aún).
+
+\subsection*{Erick}
+Conectar \code{EstanciasListScreen.kt} y \code{EstanciaDetailScreen.kt} al API real, cubriendo los estados de error, sin conexión, retardo y fuera de rango ya contemplados en los mockups. Ver contexto completo en \S\ref{sec:equipo}.
+
+\subsection*{Valente}
+Conectar \code{ReportsScreen.kt} y la navegación del perfil Administrador a datos reales. Ver contexto completo en \S\ref{sec:equipo}.
+
+\begin{quote}
+\textit{Nota de contexto (pendiente, no bloqueante hoy):} la aplicación debe poder operar sin internet incluso trabajando directo con \textit{Room}; eso no elimina el problema del token. Falta definir cuándo y dónde se encola una acción hecha sin conexión para sincronizarla al recuperar la red. Se retoma \textbf{después} de cerrar las llamadas correctas al API.
+\end{quote}
+
+\section{Día 2 --- Martes 1 de diciembre: pantallas y funciones secundarias}
+\label{sec:dia2}
+
+\begin{itemize}
+  \item \textbf{Mariana:} pantallas secundarias de Administrador --- \code{PersonDetailScreen.kt} (detalle de personal) y lo que corresponda de configuración dentro de \code{DireccionProfileScreen.kt}.
+  \item \textbf{Fernando:} registro de quién capturó la asistencia (RF-09) sobre la entidad creada el día 1, y pantallas secundarias de \code{empleadoScreens/} (\code{MyAttendanceScreen.kt}).
+  \item \textbf{Erick:} pantallas secundarias de Estancias --- \code{ChangeHistoryScreen.kt} y \code{ChangeEventDetailScreen.kt}.
+  \item \textbf{Valente:} selección de perfil al iniciar sesión y ``Cerrar sesión'' funcional (requisito explícito de Sprint 3; hoy el rol inicial viene fijo por \code{AuthRepository.cachedRole()} en \texttt{MainActivity.kt} sin selector real).
+  \item \textbf{Nicté:} dashboards básicos de monitoreo en Grafana sobre el servicio ya estabilizado.
+  \item \textbf{Jorge:} documentar la propuesta de \textit{refresh token} (acceso de 30 minutos, \textit{refresh} de 7 días), sugerida por Valente en la revisión del PR \#21; solo diseño, no bloqueante para la demostración.
+\end{itemize}
+
+\section{Día 3 --- Miércoles 2 de diciembre: pruebas y demostración con el socio formador}
+\label{sec:dia3}
+
+Cada persona diseña y documenta los casos de prueba de su propio módulo, pensando en la sesión de usuarias reales (UAT) de la semana 8:
+
+\begin{itemize}
+  \item Nicté $\rightarrow$ módulo Grafana/monitoreo y pantallas de Responsable.
+  \item Fernando $\rightarrow$ módulo Asistencia, incluyendo creación offline y sincronización.
+  \item Erick $\rightarrow$ módulo Estancias/Ubicación.
+  \item Valente $\rightarrow$ módulo Reportes/Navegación.
+  \item Mariana $\rightarrow$ módulo Administrador (dashboard y perfil).
+\end{itemize}
+
+Jorge prepara y ensaya la demostración para el socio formador con las pantallas de Administrador ya conectadas.
+
+\section{Día 4 --- Jueves 3 de diciembre: refinamiento y detalles}
+\label{sec:dia4}
+
+Todo el equipo realiza \textit{code review} cruzado (nadie aprueba su propio PR) y pule los detalles de interfaz detectados en la demostración del miércoles. Jorge consolida la RTM (\textit{Requirement Traceability Matrix}) con los casos de prueba generados el día 3.
+
+\section{Día 5 --- Viernes 4 de diciembre: entrega final}
+\label{sec:dia5}
+
+Jorge consolida el documento final del Sprint 3 (secciones de Desarrollo, Pruebas y Entrega) y el manual de usuario. Todo el equipo cierra las pruebas y documenta el reporte de incidentes encontrados durante el desarrollo y las pruebas. Las secciones de Seguridad y Ética se dan por completadas, al estar reservadas a los profesores de esos módulos.
+
+\section{Estándares mínimos de calidad}
+\label{sec:estandares}
+
+Dado que el equipo se apoya en agentes de código para avanzar más rápido, se exige lo siguiente en todo \textit{pull request}, sin excepción:
+
+\begin{enumerate}
+  \item Análisis estático obligatorio: \texttt{ktlint} y \texttt{detekt} deben pasar antes de solicitar revisión (ya configurado en CI desde el PR \href{https://github.com/MovilesTC2007/sonrisas-asistencia-android/pull/11}{\#11}).
+  \item Al menos una aprobación humana y todos los hilos de revisión resueltos antes de fusionar. \textit{Squash merge} a \texttt{main}; nunca \textit{push} directo.
+  \item Mensajes de \textit{commit} profesionales, formato \texttt{tipo(alcance): descripción}. Cero mensajes informales: ya se recibió una observación del profesor por esto.
+  \item Sin URLs, llaves ni secretos codificados directamente en el código; se usan variables de \texttt{BuildConfig} por \textit{build type}.
+  \item Toda llamada de red declara \textit{timeouts} y maneja error o falta de conexión de forma explícita.
+  \item Toda entidad de \textit{Room} que soporte modo sin conexión incluye identificador UUID, estado de sincronización y, cuando aplique, quién generó el registro.
+  \item Pruebas unitarias obligatorias para \textit{ViewModels}, \textit{UseCases} y \textit{Repositories} con lógica de negocio nueva o modificada.
+  \item \textit{Pull requests} pequeños y enfocados en un solo tema, para que puedan revisarse en el tiempo disponible esta semana.
+\end{enumerate}
+
+\end{document}
