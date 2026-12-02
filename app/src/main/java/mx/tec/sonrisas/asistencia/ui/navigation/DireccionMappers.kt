@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // puros mappers DTO -> modelo de UI, uno por tipo.
+
 package mx.tec.sonrisas.asistencia.ui.navigation
 
 import java.time.LocalDate

@@ -14,16 +14,19 @@ import mx.tec.sonrisas.asistencia.data.remote.UserSummaryDto
 import retrofit2.HttpException
 
 // Archivo de reporte tal como lo entrega el backend.
-class ExportedReport(val bytes: ByteArray, val fileName: String, val mimeType: String)
+data class ExportedReport(val bytes: ByteArray, val fileName: String, val mimeType: String)
 
 // llamada de datos de los endpoints y traduccion de errores
 // implementacion realizada para no trabajar con try cath para el manejo de errores. se reuitliza el authException
+@Suppress("TooManyFunctions")
 object DireccionRepository {
     private val api get() = RetrofitClient.api
 
     // Último historial descargado: el detalle de un cambio se toma de aquí (el backend no tiene GET por id).
     @Volatile
     private var lastHistory: List<HistoryItemDto> = emptyList()
+
+    private val FILE_NAME = Regex("filename=\"([^\"]+)\"")
 
     suspend fun overview(): Result<OverviewDto> = request { api.getOverview() }
 
@@ -73,8 +76,6 @@ object DireccionRepository {
             mimeType = body.contentType()?.let { "${it.type}/${it.subtype}" } ?: "application/octet-stream",
         )
     }
-
-    private val FILE_NAME = Regex("filename=\"([^\"]+)\"")
 
     private suspend fun <T> request(call: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
         runCatching {

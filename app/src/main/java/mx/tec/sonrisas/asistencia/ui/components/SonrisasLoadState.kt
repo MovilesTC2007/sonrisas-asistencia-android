@@ -28,7 +28,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 
 // Resultado de una carga de red más la forma de repetirla.
-class LoadController<T>(val state: LoadState<T>, val isRefreshing: Boolean, val reload: () -> Unit)
+data class LoadController<T>(val state: LoadState<T>, val isRefreshing: Boolean, val reload: () -> Unit)
 
 // Lanza la carga al entrar a la pantalla (y otra vez si cambia `key` o se pide reintentar).
 @Composable

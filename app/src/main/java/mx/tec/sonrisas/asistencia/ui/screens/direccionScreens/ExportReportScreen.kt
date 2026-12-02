@@ -76,6 +76,7 @@ sealed interface ExportStatus {
 
 // rangeLabel: texto del periodo elegido ("30 nov – 6 dic", "Noviembre 2026").
 // Para Semana/Mes se navega con onPrevious/onNext; para Rango se eligen las dos fechas.
+@Suppress("LongMethod")
 @Composable
 fun ExportContent(
     reportType: ReportType,

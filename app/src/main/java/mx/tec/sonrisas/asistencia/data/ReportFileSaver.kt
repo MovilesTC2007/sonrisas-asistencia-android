@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 // Reporte ya guardado en el teléfono. `uri` sirve para abrirlo o compartirlo con otras apps.
-class SavedReport(
+data class SavedReport(
     val fileName: String,
     val uri: Uri,
     val mimeType: String,

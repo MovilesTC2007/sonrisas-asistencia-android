@@ -309,6 +309,7 @@ private fun ReportsDestination(
 }
 
 // Estadísticas: Hoy, una semana o un mes elegibles. Nunca se navega al futuro.
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun StatisticsDestination(onEstanciaClick: (String) -> Unit) {
     val today = remember { businessToday() }
@@ -372,6 +373,7 @@ private fun StatisticsDestination(onEstanciaClick: (String) -> Unit) {
 }
 
 // Exportar: el backend arma el PDF/Excel; aquí se eligen los filtros, se descarga y se guarda.
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun ExportDestination(initialEstanciaId: String) {
     val context = LocalContext.current
