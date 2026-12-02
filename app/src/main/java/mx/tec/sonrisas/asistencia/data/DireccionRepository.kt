@@ -1,6 +1,7 @@
 package mx.tec.sonrisas.asistencia.data
 
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mx.tec.sonrisas.asistencia.data.remote.DaycareListDto
@@ -77,14 +78,23 @@ object DireccionRepository {
         )
     }
 
+    // CancellationException se relanza en vez de envolverse en Result.failure (runCatching la
+    // atrapa igual que cualquier otra excepcion): si no, al salir de la pantalla (cambiar de
+    // tab, navegar) la cancelacion nunca cancela la llamada de verdad y la conexion de OkHttp
+    // se queda a medias. Suficientes de estas (ej. Inicio -> Reportes -> Estancias -> detalle
+    // -> Estancias) saturan el limite de conexiones por host y la siguiente pantalla se queda
+    // cargando para siempre.
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun <T> request(call: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
-        runCatching {
-            try {
-                call()
-            } catch (e: HttpException) {
-                val detail = errorDetail(e.response()?.errorBody()?.string())
-                throw AuthException(detail ?: "Error del servidor (${e.code()})", cause = e)
-            }
+        try {
+            Result.success(call())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            val detail = errorDetail(e.response()?.errorBody()?.string())
+            Result.failure(AuthException(detail ?: "Error del servidor (${e.code()})", cause = e))
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
