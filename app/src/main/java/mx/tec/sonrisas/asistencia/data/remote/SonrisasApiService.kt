@@ -7,6 +7,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 // Endpoints del backend FastAPI. Agregar aqui los que se vayan necesitando.
 interface SonrisasApiService {
@@ -33,4 +34,17 @@ interface SonrisasApiService {
 
     @GET("users/{userId}/shifts")
     suspend fun getUserShifts(@Path("userId") userId: String): List<ShiftDto>
+
+    @GET("users/{userId}/attendance/details")
+    suspend fun getUserAttendanceDetails(
+        @Path("userId") userId: String,
+        @Query("from") from: String,
+        @Query("to") to: String,
+    ): List<AttendanceDetailDto>
+
+    @GET("daycares/{daycareId}/attendance/details")
+    suspend fun getDaycareAttendanceDetails(
+        @Path("daycareId") daycareId: String,
+        @Query("date") date: String,
+    ): List<DaycareAttendanceDto>
 }

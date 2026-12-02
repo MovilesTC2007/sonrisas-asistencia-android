@@ -38,3 +38,27 @@ data class AttendanceRequestDto(
 )
 
 data class ShiftDto(@SerializedName("shift_id") val shiftId: String)
+
+// GET /users/{id}/attendance/details
+data class AttendanceDetailDto(
+    @SerializedName("attendance_id") val attendanceId: String,
+    @SerializedName("attendance_date") val attendanceDate: String,
+    @SerializedName("check_in") val checkIn: String?,
+    @SerializedName("check_out") val checkOut: String?,
+    val status: String?,
+    val notes: String?,
+    @SerializedName("registered_by_name") val registeredByName: String?,
+)
+
+// GET /daycares/{id}/attendance/details
+data class DaycareAttendanceDto(
+    @SerializedName("attendance_id") val attendanceId: String,
+    @SerializedName("user_id") val userId: String,
+    val name: String,
+    val lastname: String,
+    @SerializedName("area_name") val areaName: String,
+    @SerializedName("check_in") val checkIn: String?,
+    @SerializedName("check_out") val checkOut: String?,
+    val status: String?,
+    @SerializedName("registered_by_name") val registeredByName: String?,
+)

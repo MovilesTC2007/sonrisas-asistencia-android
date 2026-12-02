@@ -3,20 +3,29 @@ package mx.tec.sonrisas.asistencia.data.repository
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import mx.tec.sonrisas.asistencia.data.local.AttendanceDao
 import mx.tec.sonrisas.asistencia.data.local.AttendanceLocal
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.local.toEntity
 import mx.tec.sonrisas.asistencia.data.local.toModel
 import mx.tec.sonrisas.asistencia.data.model.Attendance
+import mx.tec.sonrisas.asistencia.data.model.AttendanceApiStatus
+import mx.tec.sonrisas.asistencia.data.model.AttendanceDetail
+import mx.tec.sonrisas.asistencia.data.model.DaycareAttendanceEntry
 import mx.tec.sonrisas.asistencia.data.model.SyncState
+import mx.tec.sonrisas.asistencia.data.remote.AttendanceDetailDto
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceRequestDto
+import mx.tec.sonrisas.asistencia.data.remote.DaycareAttendanceDto
 import mx.tec.sonrisas.asistencia.data.remote.RetrofitClient
 import mx.tec.sonrisas.asistencia.data.remote.SonrisasApiService
 import retrofit2.HttpException
 
 private const val HTTP_CONFLICT = 409
 private const val HTTP_UNAUTHORIZED = 401
+private val MonterreyZone: ZoneId = ZoneId.of("America/Monterrey")
 
 class AttendanceRepository(
     private val api: SonrisasApiService = RetrofitClient.api,
@@ -80,6 +89,32 @@ class AttendanceRepository(
         }
     }
 
+    // Historial del usuario con sesion en un rango de fechas (ambas inclusive).
+    suspend fun myAttendance(from: LocalDate, to: LocalDate): Result<List<AttendanceDetail>> {
+        val user = UserPreferencesRepository.currentUser()
+            ?: return Result.failure(IllegalStateException("Sin sesion"))
+        return remote {
+            api.getUserAttendanceDetails(user.userId, from.toString(), to.toString()).map { it.toModel() }
+        }
+    }
+
+    // Registros de la estancia del usuario con sesion en un dia (solo responsable/direccion).
+    suspend fun daycareAttendance(date: LocalDate): Result<List<DaycareAttendanceEntry>> {
+        val user = UserPreferencesRepository.currentUser()
+            ?: return Result.failure(IllegalStateException("Sin sesion"))
+        return remote {
+            api.getDaycareAttendanceDetails(user.daycareId, date.toString()).map { it.toModel() }
+        }
+    }
+
+    private suspend fun <T> remote(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: IOException) {
+        Result.failure(e)
+    } catch (e: HttpException) {
+        Result.failure(e)
+    }
+
     private suspend fun firstShiftId(userId: String): String? = try {
         api.getUserShifts(userId).firstOrNull()?.shiftId
     } catch (ignored: IOException) {
@@ -88,3 +123,31 @@ class AttendanceRepository(
         null
     }
 }
+
+private fun parseApiStatus(value: String?): AttendanceApiStatus? =
+    AttendanceApiStatus.values().firstOrNull { it.apiValue == value }
+
+// El backend manda timestamps en UTC (+00:00); en pantalla se muestran en hora de Monterrey.
+private fun localTime(iso: String?): LocalTime? =
+    iso?.let { OffsetDateTime.parse(it).atZoneSameInstant(MonterreyZone).toLocalTime() }
+
+private fun AttendanceDetailDto.toModel() = AttendanceDetail(
+    attendanceId = attendanceId,
+    date = LocalDate.parse(attendanceDate),
+    checkIn = localTime(checkIn),
+    checkOut = localTime(checkOut),
+    status = parseApiStatus(status),
+    notes = notes,
+    registeredByName = registeredByName.orEmpty(),
+)
+
+private fun DaycareAttendanceDto.toModel() = DaycareAttendanceEntry(
+    attendanceId = attendanceId,
+    userId = userId,
+    name = name,
+    lastname = lastname,
+    areaName = areaName,
+    checkIn = localTime(checkIn),
+    status = parseApiStatus(status),
+    registeredByName = registeredByName.orEmpty(),
+)
