@@ -217,7 +217,9 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
             val scope = rememberCoroutineScope()
             val attendanceRepository = remember { AttendanceRepository() }
             var clockingIn by remember { mutableStateOf(false) }
-            val showNoConnectionToast = rememberSonrisasToast("Sin conexión: no se pudo registrar tu entrada")
+            LaunchedEffect(Unit) { attendanceRepository.syncPending() }
+            val showNoConnectionToast =
+                rememberSonrisasToast("Sin conexión: tu entrada quedó guardada y se enviará al reconectar")
             val showClockInRejectedToast =
                 rememberSonrisasToast("No se pudo registrar tu entrada (¿ya la registraste hoy?)")
             val showNoShiftToast = rememberSonrisasToast("No se encontró tu turno de hoy")

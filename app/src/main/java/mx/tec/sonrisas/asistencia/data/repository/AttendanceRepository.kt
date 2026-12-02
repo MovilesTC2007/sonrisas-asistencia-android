@@ -16,6 +16,7 @@ import mx.tec.sonrisas.asistencia.data.remote.SonrisasApiService
 import retrofit2.HttpException
 
 private const val HTTP_CONFLICT = 409
+private const val HTTP_UNAUTHORIZED = 401
 
 class AttendanceRepository(
     private val api: SonrisasApiService = RetrofitClient.api,
@@ -66,10 +67,12 @@ class AttendanceRepository(
         )
         return try {
             val response = api.createAttendance(body)
-            if (response.isSuccessful || conflictMeansSynced && response.code() == HTTP_CONFLICT) {
-                attendance.copy(syncState = SyncState.Synced)
-            } else {
-                attendance.copy(syncState = SyncState.Failed)
+            when {
+                response.isSuccessful || conflictMeansSynced && response.code() == HTTP_CONFLICT ->
+                    attendance.copy(syncState = SyncState.Synced)
+                // Token vencido o sin sesion: no es culpa del registro, se reintenta despues
+                response.code() == HTTP_UNAUTHORIZED -> attendance.copy(syncState = SyncState.Pending)
+                else -> attendance.copy(syncState = SyncState.Failed)
             }
         } catch (ignored: IOException) {
             attendance.copy(syncState = SyncState.Pending)
@@ -79,7 +82,7 @@ class AttendanceRepository(
     private suspend fun firstShiftId(userId: String): String? = try {
         api.getUserShifts(userId).firstOrNull()?.shiftId
     } catch (ignored: IOException) {
-        null
+        dao.lastShiftId(userId)
     } catch (ignored: HttpException) {
         null
     }
