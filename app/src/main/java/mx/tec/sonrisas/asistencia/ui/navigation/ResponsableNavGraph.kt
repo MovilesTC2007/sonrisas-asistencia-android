@@ -17,7 +17,6 @@ import androidx.navigation.navArgument
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
-import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.model.AttendanceApiStatus
 import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
@@ -73,18 +72,12 @@ internal object ManagementRoutes {
 @Composable
 internal fun EmployeeProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
-    var fullName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
-        val user = UserPreferencesRepository.currentUser()
-        fullName = user?.let { "${it.name} ${it.lastname}".trim() }.orEmpty()
-        email = user?.email.orEmpty()
-    }
+    val sessionUser = rememberSessionUser()
     UserProfileScreen(
-        fullName = fullName,
+        fullName = sessionUser.displayName(),
         roleSummary = MockData.SHIFT_ROLE,
         details = listOf(
-            AccountDetail(label = "Correo", value = email),
+            AccountDetail(label = "Correo", value = sessionUser?.email.orEmpty()),
             AccountDetail(label = "Horario", value = MockData.SHIFT_SCHEDULE),
         ),
         locationUsageText = "Solo al registrar",
@@ -105,13 +98,12 @@ internal fun ManagerHomeDestination(
     entry: NavBackStackEntry,
     attendanceRepository: AttendanceRepository,
 ) {
-    var managerName by remember { mutableStateOf("") }
+    val sessionUser = rememberSessionUser()
     var presentCount by remember { mutableStateOf(0) }
     var delayedCount by remember { mutableStateOf(0) }
     var absentCount by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
-        managerName = UserPreferencesRepository.currentUser()?.name.orEmpty()
         attendanceRepository.daycareAttendance(LocalDate.now()).onSuccess { list ->
             presentCount = list.count { it.status != AttendanceApiStatus.Absent }
             delayedCount = list.count { it.status == AttendanceApiStatus.Late }
@@ -120,7 +112,7 @@ internal fun ManagerHomeDestination(
     }
 
     ManagerHomeScreen(
-        managerName = managerName,
+        managerName = sessionUser.displayName(),
         presentCount = presentCount,
         delayedCount = delayedCount,
         absentCount = absentCount,
@@ -138,8 +130,12 @@ internal fun ManagerHomeDestination(
 @Composable
 internal fun ManagerProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
+    val sessionUser = rememberSessionUser()
     ResponsableProfileScreen(
-        profile = MockData.responsableProfile,
+        profile = MockData.responsableProfile.copy(
+            fullName = sessionUser.displayName(),
+            email = sessionUser?.email.orEmpty(),
+        ),
         onLogoutClick = {
             scope.launch {
                 AuthRepository.logout()

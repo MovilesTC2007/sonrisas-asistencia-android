@@ -80,10 +80,11 @@ internal fun DireccionHomeDestination(
 ) {
     var isRefreshing by remember { mutableStateOf(false) }
     var updatedLabel by rememberSaveable { mutableStateOf(MockData.UPDATED_LABEL) }
+    val sessionUser = rememberSessionUser()
     val scope = rememberCoroutineScope()
 
     ManagementDashboardScreen(
-        directorName = MockData.DIRECTOR_NAME,
+        directorName = sessionUser.displayName(),
         dateLabel = MockData.TODAY_LABEL,
         updatedLabel = updatedLabel,
         isRefreshing = isRefreshing,
@@ -491,8 +492,12 @@ internal fun NavGraphBuilder.direccionProfileRoutes(navController: NavHostContro
     ) {
         composable(SonrisasRoutes.DIRECCION_PROFILE) { entry ->
             val scope = rememberCoroutineScope()
+            val sessionUser = rememberSessionUser()
             DireccionProfileScreen(
-                profile = MockData.direccionProfile,
+                profile = MockData.direccionProfile.copy(
+                    fullName = sessionUser.displayName(),
+                    email = sessionUser?.email.orEmpty(),
+                ),
                 onTransferClick = {
                     entry.ifResumed { navController.navigate(SonrisasRoutes.DIRECCION_TRANSFER) }
                 },

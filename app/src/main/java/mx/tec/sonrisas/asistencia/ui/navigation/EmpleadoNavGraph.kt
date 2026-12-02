@@ -13,7 +13,6 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
-import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.model.AttendanceApiStatus
 import mx.tec.sonrisas.asistencia.data.model.AttendanceDetail
 import mx.tec.sonrisas.asistencia.data.model.SyncState
@@ -40,15 +39,13 @@ internal fun EmpleadoHomeDestination(
     showNoShiftToast: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var userName by remember { mutableStateOf("") }
+    val sessionUser = rememberSessionUser()
     var recentRecords by remember { mutableStateOf(emptyList<AttendanceRecord>()) }
     var shiftStatus by remember { mutableStateOf(ShiftStatus.NotClockedIn) }
     var pendingRecordsCount by remember { mutableStateOf(0) }
     val isOnline = NetworkMonitor.isOnline()
 
     LaunchedEffect(Unit) {
-        userName = UserPreferencesRepository.currentUser()?.name.orEmpty()
-
         val today = LocalDate.now()
         attendanceRepository.myAttendance(today.minusDays(RECENT_RECORDS_DAYS), today).onSuccess { list ->
             shiftStatus = if (list.any { it.date == today && it.checkIn != null }) {
@@ -66,7 +63,7 @@ internal fun EmpleadoHomeDestination(
     }
 
     AttendanceScreen(
-        userName = userName,
+        userName = sessionUser?.name.orEmpty(),
         shiftSchedule = MockData.SHIFT_SCHEDULE,
         shiftRole = MockData.SHIFT_ROLE,
         shiftStatus = shiftStatus,
