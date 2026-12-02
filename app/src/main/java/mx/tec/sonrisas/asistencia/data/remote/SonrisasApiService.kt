@@ -31,4 +31,8 @@ interface SonrisasApiService {
 
     @GET("daycares/{id}")
     suspend fun getDaycare(@Path("id") daycareId: String): DaycareDto
+
+    // Usuario logueado (de aqui sale su estancia para validar la ubicacion).
+    @GET("users/me")
+    suspend fun getMe(): UserDto
 }

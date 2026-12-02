@@ -64,11 +64,14 @@ enum class LocationIssue(val icon: ImageVector, val message: String) {
 fun SonrisasLocationNotice(
     issue: LocationIssue,
     modifier: Modifier = Modifier,
+    // Opcional: tocar el aviso reintenta (ej. sin conexion o retardo).
+    onClick: (() -> Unit)? = null,
 ) {
     SonrisasNoticeBanner(
         icon = issue.icon,
         message = issue.message,
         modifier = modifier,
+        onClick = onClick,
     )
 }
 
