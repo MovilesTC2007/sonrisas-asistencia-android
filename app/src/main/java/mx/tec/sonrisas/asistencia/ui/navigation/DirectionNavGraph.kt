@@ -15,7 +15,6 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import java.util.Map.entry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
@@ -38,9 +37,6 @@ import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ReportsScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ReportsView
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatisticsContent
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatsPeriod
-import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.TRANSFER_CODE_LENGTH
-import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.TransferAccountScreen
-import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.TransferStep
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterChanges
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterEstancias
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
@@ -127,10 +123,10 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
 
         pushComposable(
             route = SonrisasRoutes.ESTANCIA_DETAIL,
-            arguments = listOf(navArgument(SonrisasRoutes.ESTANCIA_ID_ARG) { type = NavType.IntType }),
+            arguments = listOf(navArgument(SonrisasRoutes.ESTANCIA_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
             val estancia = entry.arguments
-                ?.getInt(SonrisasRoutes.ESTANCIA_ID_ARG)
+                ?.getString(SonrisasRoutes.ESTANCIA_ID_ARG)
                 ?.let { MockData.estanciaDetail(it) }
 
             if (estancia == null) {
@@ -177,12 +173,12 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
             route = SonrisasRoutes.HISTORY_LIST,
             arguments = listOf(
                 navArgument(SonrisasRoutes.HISTORY_ESTANCIA_ARG) {
-                    type = NavType.IntType
+                    type = NavType.StringType
                     defaultValue = SonrisasRoutes.NO_ESTANCIA
                 },
             ),
         ) { entry ->
-            val estanciaId = entry.arguments?.getInt(SonrisasRoutes.HISTORY_ESTANCIA_ARG)
+            val estanciaId = entry.arguments?.getString(SonrisasRoutes.HISTORY_ESTANCIA_ARG)
                 ?: SonrisasRoutes.NO_ESTANCIA
             HistoryDestination(
                 initialEstanciaId = estanciaId,
@@ -223,7 +219,7 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
 @Composable
 private fun EstanciasListDestination(
     initialFilter: EstanciaFilter,
-    onEstanciaClick: (Int) -> Unit,
+    onEstanciaClick: (String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
@@ -255,7 +251,7 @@ internal fun NavGraphBuilder.reportesGraph(navController: NavHostController) {
                     defaultValue = null
                 },
                 navArgument(SonrisasRoutes.REPORTS_ESTANCIA_ARG) {
-                    type = NavType.IntType
+                    type = NavType.StringType
                     defaultValue = SonrisasRoutes.NO_ESTANCIA
                 },
             ),
@@ -263,7 +259,7 @@ internal fun NavGraphBuilder.reportesGraph(navController: NavHostController) {
             val viewName = entry.arguments?.getString(SonrisasRoutes.REPORTS_VIEW_ARG)
             ReportsDestination(
                 initialView = ReportsView.entries.firstOrNull { it.name == viewName } ?: ReportsView.Statistics,
-                initialEstanciaId = entry.arguments?.getInt(SonrisasRoutes.REPORTS_ESTANCIA_ARG)
+                initialEstanciaId = entry.arguments?.getString(SonrisasRoutes.REPORTS_ESTANCIA_ARG)
                     ?: SonrisasRoutes.NO_ESTANCIA,
                 onEstanciaClick = { id ->
                     entry.ifResumed { navController.navigate(SonrisasRoutes.estanciaDetail(id)) }
@@ -276,8 +272,8 @@ internal fun NavGraphBuilder.reportesGraph(navController: NavHostController) {
 @Composable
 private fun ReportsDestination(
     initialView: ReportsView,
-    initialEstanciaId: Int,
-    onEstanciaClick: (Int) -> Unit,
+    initialEstanciaId: String,
+    onEstanciaClick: (String) -> Unit,
 ) {
     var view by rememberSaveable { mutableStateOf(initialView) }
     var statsPeriod by rememberSaveable { mutableStateOf(StatsPeriod.Today) }
@@ -323,7 +319,7 @@ private fun ReportsDestination(
 
 @Composable
 private fun HistoryDestination(
-    initialEstanciaId: Int,
+    initialEstanciaId: String,
     onBack: () -> Unit,
     onEventClick: (Int) -> Unit,
     onReportsClick: () -> Unit,
@@ -391,13 +387,10 @@ internal fun NavGraphBuilder.direccionProfileRoutes(navController: NavHostContro
         startDestination = SonrisasRoutes.DIRECCION_PROFILE,
         route = SonrisasTab.Perfil.route,
     ) {
-        composable(SonrisasRoutes.DIRECCION_PROFILE) { entry ->
+        composable(SonrisasRoutes.DIRECCION_PROFILE) {
             val scope = rememberCoroutineScope()
             DireccionProfileScreen(
                 profile = MockData.direccionProfile,
-                onTransferClick = {
-                    entry.ifResumed { navController.navigate(SonrisasRoutes.DIRECCION_TRANSFER) }
-                },
                 onLogoutClick = {
                     scope.launch {
                         AuthRepository.logout()
@@ -406,56 +399,7 @@ internal fun NavGraphBuilder.direccionProfileRoutes(navController: NavHostContro
                 },
             )
         }
-
-        pushComposable(SonrisasRoutes.DIRECCION_TRANSFER) { entry ->
-            TransferAccountDestination(
-                onBack = { entry.ifResumed { navController.popBackStack() } },
-                onFinished = { navController.signOut() },
-            )
-        }
     }
-}
-
-@Composable
-private fun TransferAccountDestination(
-    onBack: () -> Unit,
-    onFinished: () -> Unit,
-) {
-    var step by rememberSaveable { mutableStateOf(TransferStep.Details) }
-    var newName by rememberSaveable { mutableStateOf("") }
-    var newEmail by rememberSaveable { mutableStateOf("") }
-    // La contraseña y el código no se guardan en el estado restaurable a propósito.
-    var password by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-
-    val canContinue = when (step) {
-        TransferStep.Details -> newName.isNotBlank() && newEmail.contains("@")
-        TransferStep.Verify -> password.isNotBlank() && code.length == TRANSFER_CODE_LENGTH
-        TransferStep.Done -> true
-    }
-
-    TransferAccountScreen(
-        step = step,
-        newName = newName,
-        onNewNameChange = { newName = it },
-        newEmail = newEmail,
-        onNewEmailChange = { newEmail = it },
-        password = password,
-        onPasswordChange = { password = it },
-        code = code,
-        onCodeChange = { value -> code = value.filter(Char::isDigit).take(TRANSFER_CODE_LENGTH) },
-        canContinue = canContinue,
-        onContinue = {
-            when (step) {
-                TransferStep.Details -> step = TransferStep.Verify
-                TransferStep.Verify -> step = TransferStep.Done
-                TransferStep.Done -> onFinished()
-            }
-        },
-        onBack = {
-            if (step == TransferStep.Verify) step = TransferStep.Details else onBack()
-        },
-    )
 }
 
 // para volver a login y cerrar sesion

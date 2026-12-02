@@ -90,7 +90,7 @@ fun StatisticsContent(
     ranking: List<EstanciaListItem>,
     alerts: List<StayAlert>,
     modifier: Modifier = Modifier,
-    onEstanciaClick: (Int) -> Unit = {},
+    onEstanciaClick: (String) -> Unit = {},
 ) {
     val coverageFraction =
         if (stats.expectedCount > 0) stats.presentCount.toFloat() / stats.expectedCount else 0f

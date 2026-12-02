@@ -166,11 +166,11 @@ internal object MockData {
     )
 
     val estancias = listOf(
-        EstanciaListItem(1, "Arcoíris", "Monterrey, N.L.", 17, 18),
-        EstanciaListItem(2, "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
-        EstanciaListItem(3, "Los Girasoles", "Apodaca, N.L.", 14, 18),
-        EstanciaListItem(4, "Luna Nueva", "San Nicolás, N.L.", 15, 15),
-        EstanciaListItem(5, "Amanecer", "Escobedo, N.L.", 16, 17),
+        EstanciaListItem("1", "Arcoíris", "Monterrey, N.L.", 17, 18),
+        EstanciaListItem("2", "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
+        EstanciaListItem("3", "Los Girasoles", "Apodaca, N.L.", 14, 18),
+        EstanciaListItem("4", "Luna Nueva", "San Nicolás, N.L.", 15, 15),
+        EstanciaListItem("5", "Amanecer", "Escobedo, N.L.", 16, 17),
     )
 
     // Derivadas de estancias
@@ -190,7 +190,6 @@ internal object MockData {
         fullName = DIRECTOR_NAME,
         email = "direccion@sonrisasdecristal.org",
         scope = "Todas las estancias ($TOTAL_ESTANCIAS)",
-        trustedDevices = 2,
     )
 
     val personRecords = listOf(
@@ -314,10 +313,10 @@ internal object MockData {
     )
 
     // Funciones
-    fun exportEstanciaLabel(estanciaId: Int): String =
+    fun exportEstanciaLabel(estanciaId: String): String =
         estancias.firstOrNull { it.id == estanciaId }?.name ?: exportEstanciaOptions.first()
 
-    fun historyEstanciaLabel(estanciaId: Int): String =
+    fun historyEstanciaLabel(estanciaId: String): String =
         estancias.firstOrNull { it.id == estanciaId }?.name ?: ALL_ESTANCIAS
 
     fun statistics(period: StatsPeriod): StatisticsSummary = when (period) {
@@ -328,7 +327,7 @@ internal object MockData {
 
     // Mientras no haya backend, todas las estancias comparten el mismo detalle de muestra,
     // con su nombre, municipio y cifras propias.
-    fun estanciaDetail(id: Int): EstanciaDetail? = estancias.firstOrNull { it.id == id }?.let { item ->
+    fun estanciaDetail(id: String): EstanciaDetail? = estancias.firstOrNull { it.id == id }?.let { item ->
         SampleEstanciaDetail.copy(
             id = item.id,
             name = item.name,

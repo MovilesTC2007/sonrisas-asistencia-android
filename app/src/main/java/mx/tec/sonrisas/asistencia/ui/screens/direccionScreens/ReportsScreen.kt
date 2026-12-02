@@ -77,9 +77,9 @@ private val sampleStats = StatisticsSummary(
 )
 
 private val sampleRanking = listOf(
-    EstanciaListItem(2, "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
-    EstanciaListItem(1, "Arcoíris", "Monterrey, N.L.", 17, 18),
-    EstanciaListItem(3, "Los Girasoles", "Apodaca, N.L.", 14, 18),
+    EstanciaListItem("2", "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
+    EstanciaListItem("1", "Arcoíris", "Monterrey, N.L.", 17, 18),
+    EstanciaListItem("3", "Los Girasoles", "Apodaca, N.L.", 14, 18),
 )
 
 private val sampleTrend = listOf(

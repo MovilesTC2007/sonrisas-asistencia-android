@@ -82,7 +82,7 @@ fun ManagementDashboardScreen(
     weeklyAbsenteeism: List<WeekdayAbsenteeism>,
     modifier: Modifier = Modifier,
     onAlertClick: () -> Unit = {},
-    onEstanciaClick: (Int) -> Unit = {},
+    onEstanciaClick: (String) -> Unit = {},
     onViewAllClick: () -> Unit = {},
     onNewResponsableClick: () -> Unit = {},
 ) {
@@ -311,10 +311,10 @@ internal fun WeeklyAbsenteeismChart(
 }
 
 private val sampleWorst = listOf(
-    EstanciaListItem(3, "Los Girasoles", "Apodaca, N.L.", 14, 18),
-    EstanciaListItem(4, "Luna Nueva", "San Nicolás, N.L.", 8, 15),
-    EstanciaListItem(1, "Arcoíris", "Monterrey, N.L.", 17, 18),
-    EstanciaListItem(2, "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
+    EstanciaListItem("3", "Los Girasoles", "Apodaca, N.L.", 14, 18),
+    EstanciaListItem("4", "Luna Nueva", "San Nicolás, N.L.", 8, 15),
+    EstanciaListItem("1", "Arcoíris", "Monterrey, N.L.", 17, 18),
+    EstanciaListItem("2", "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
 )
 
 private val sampleAbsenteeism = listOf(

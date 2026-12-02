@@ -82,7 +82,7 @@ data class EstanciaPerson(
 )
 
 data class EstanciaDetail(
-    val id: Int,
+    val id: String,
     val name: String,
     val present: Int,
     val total: Int,
@@ -96,7 +96,7 @@ data class EstanciaDetail(
 
 // Datos de muestra (previews y MockData). Cuando haya backend se reemplaza por la respuesta real.
 val SampleEstanciaDetail = EstanciaDetail(
-    id = 3,
+    id = "3",
     name = "Los Girasoles",
     present = 14,
     total = 18,

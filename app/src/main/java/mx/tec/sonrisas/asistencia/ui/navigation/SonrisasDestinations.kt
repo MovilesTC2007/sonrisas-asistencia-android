@@ -62,7 +62,7 @@ enum class SonrisasTab(
 
 // estas son para las patallas que no llevan la navbar osea las que son pestañas de una pantalla ya hecha
 object SonrisasRoutes {
-    // con grafos para animar mas nuestra vida
+    // use graph's more happy life
     const val ACCESS_GRAPH = "acceso"
     const val MAIN_GRAPH = "principal"
 
@@ -74,7 +74,7 @@ object SonrisasRoutes {
     const val REGISTER_STAFF = "registrar-personal"
     const val REPORTS_VIEW_ARG = "vista"
     const val REPORTS_ESTANCIA_ARG = "estanciaId"
-    const val NO_ESTANCIA = -1
+    const val NO_ESTANCIA = ""
     const val REPORTS_HOME = "reportes/inicio?vista={vista}&estanciaId={estanciaId}"
 
     // el staffID van vacias se llenan al pasar las pantallas con las rutas
@@ -93,7 +93,6 @@ object SonrisasRoutes {
     const val PERSON_ID_ARG = "personId"
     const val PERSON_DETAIL = "estancias/persona/{personId}"
     const val DIRECCION_PROFILE = "direccion/perfil"
-    const val DIRECCION_TRANSFER = "direccion/perfil/transferir"
     const val RESPONSABLE_NAME_ARG = "nombre"
     const val RESPONSABLE_ESTANCIA_ARG = "estancia"
     const val NEW_RESPONSABLE = "direccion/nuevo-responsable"
@@ -102,7 +101,7 @@ object SonrisasRoutes {
     fun responsableInvite(name: String, estancia: String) =
         "direccion/nuevo-responsable/codigo?nombre=${Uri.encode(name)}&estancia=${Uri.encode(estancia)}"
 
-    fun historyList(estanciaId: Int? = null) =
+    fun historyList(estanciaId: String? = null) =
         if (estanciaId == null) "historial/lista" else "historial/lista?estanciaId=$estanciaId"
 
     fun historyEvent(eventId: Int) = "historial/evento/$eventId"
@@ -113,9 +112,9 @@ object SonrisasRoutes {
     fun estanciasList(filter: String? = null) =
         if (filter == null) "estancias/lista" else "estancias/lista?filtro=$filter"
 
-    fun estanciaDetail(estanciaId: Int) = "estancias/detalle/$estanciaId"
+    fun estanciaDetail(estanciaId: String) = "estancias/detalle/$estanciaId"
     fun staffDetail(staffId: Int) = "personal/detalle/$staffId"
-    fun reports(view: String? = null, estanciaId: Int? = null): String {
+    fun reports(view: String? = null, estanciaId: String? = null): String {
         val params = listOfNotNull(
             view?.let { "vista=$it" },
             estanciaId?.let { "estanciaId=$it" },

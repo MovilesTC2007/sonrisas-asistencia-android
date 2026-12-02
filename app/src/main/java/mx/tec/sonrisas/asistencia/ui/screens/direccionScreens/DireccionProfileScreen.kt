@@ -20,8 +20,6 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +51,6 @@ data class DireccionProfile(
     val fullName: String,
     val email: String,
     val scope: String,
-    val trustedDevices: Int,
 )
 
 private data class ProfileInfo(val label: String, val value: String)
@@ -70,9 +67,7 @@ fun DireccionProfileScreen(
     profile: DireccionProfile,
     modifier: Modifier = Modifier,
     onChangePasswordClick: () -> Unit = {},
-    onTrustedDevicesClick: () -> Unit = {},
     onPrivacyNoticeClick: () -> Unit = {},
-    onTransferClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
 ) {
     val info = listOf(
@@ -82,14 +77,7 @@ fun DireccionProfileScreen(
     )
     val actions = listOf(
         DireccionProfileAction(Icons.Outlined.Lock, "Cambiar contraseña", onClick = onChangePasswordClick),
-        DireccionProfileAction(
-            icon = Icons.Outlined.PhoneAndroid,
-            label = "Teléfonos recordados",
-            trailingText = "${profile.trustedDevices}",
-            onClick = onTrustedDevicesClick,
-        ),
         DireccionProfileAction(Icons.Outlined.Description, "Aviso de privacidad", onClick = onPrivacyNoticeClick),
-        DireccionProfileAction(Icons.Outlined.SwapHoriz, "Transferir cuenta", onClick = onTransferClick),
     )
 
     Column(
@@ -220,7 +208,6 @@ private fun DireccionProfilePreview() {
                 fullName = "Patricia Gómez Ríos",
                 email = "direccion@sonrisasdecristal.org",
                 scope = "Todas las estancias (62)",
-                trustedDevices = 2,
             ),
         )
     }
