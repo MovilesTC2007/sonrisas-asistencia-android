@@ -9,12 +9,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
+import mx.tec.sonrisas.asistencia.data.model.AttendanceApiStatus
+import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.WeekDay
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
@@ -25,6 +30,7 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.AssignShiftScree
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.CorrectRecordScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.DeactivateStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerHomeScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequest
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestsListScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.NewStaffScreen
@@ -67,12 +73,18 @@ internal object ManagementRoutes {
 @Composable
 internal fun EmployeeProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
+    var fullName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val user = UserPreferencesRepository.currentUser()
+        fullName = user?.let { "${it.name} ${it.lastname}".trim() }.orEmpty()
+        email = user?.email.orEmpty()
+    }
     UserProfileScreen(
-        fullName = "Fernando Anckerman Ramírez",
+        fullName = fullName,
         roleSummary = MockData.SHIFT_ROLE,
         details = listOf(
-            AccountDetail(label = "Correo", value = "fernando@gmail.com"),
-            AccountDetail(label = "Estancia", value = "Arcoíris · Lactantes"),
+            AccountDetail(label = "Correo", value = email),
             AccountDetail(label = "Horario", value = MockData.SHIFT_SCHEDULE),
         ),
         locationUsageText = "Solo al registrar",
@@ -82,6 +94,43 @@ internal fun EmployeeProfileDestination(navController: NavHostController) {
                 navController.signOut()
             }
         },
+    )
+}
+
+// Inicio del rol Responsable: conteos de hoy vienen de la API; areas y solicitudes
+// siguen fijos porque todavia no hay endpoint para ellos.
+@Composable
+internal fun ManagerHomeDestination(
+    navController: NavHostController,
+    entry: NavBackStackEntry,
+    attendanceRepository: AttendanceRepository,
+) {
+    var managerName by remember { mutableStateOf("") }
+    var presentCount by remember { mutableStateOf(0) }
+    var delayedCount by remember { mutableStateOf(0) }
+    var absentCount by remember { mutableStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        managerName = UserPreferencesRepository.currentUser()?.name.orEmpty()
+        attendanceRepository.daycareAttendance(LocalDate.now()).onSuccess { list ->
+            presentCount = list.count { it.status != AttendanceApiStatus.Absent }
+            delayedCount = list.count { it.status == AttendanceApiStatus.Late }
+            absentCount = list.count { it.status == AttendanceApiStatus.Absent || it.status == null }
+        }
+    }
+
+    ManagerHomeScreen(
+        managerName = managerName,
+        presentCount = presentCount,
+        delayedCount = delayedCount,
+        absentCount = absentCount,
+        coverage = MockData.areaCoverage,
+        pendingRequestsCount = MockData.PENDING_REQUESTS,
+        onIncidenceClick = { entry.ifResumed { navController.navigate(ManagementRoutes.INCIDENCE_LIST) } },
+        onRequestsClick = { entry.ifResumed { navController.navigate(ManagementRoutes.REQUESTS_LIST) } },
+        onRegisterMultipleClick = { entry.ifResumed { navController.navigate(SonrisasRoutes.REGISTER_STAFF) } },
+        onMovePersonClick = { entry.ifResumed { navController.navigate(ManagementRoutes.ASSIGN_SHIFT) } },
+        onViewTodayListClick = { entry.ifResumed { navController.navigate(ManagementRoutes.TODAY_LIST) } },
     )
 }
 

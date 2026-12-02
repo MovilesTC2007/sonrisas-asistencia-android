@@ -16,7 +16,6 @@ import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatisticsSummary
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatsPeriod
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StayAlert
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.WeekdayAbsenteeism
-import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceRecord
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestHistoryItem
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestStatus
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.AreaCoverage
@@ -31,18 +30,9 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffArea
 internal object MockData {
 
     // Empleado
-    const val EMPLOYEE_NAME = "Fernando"
+    // El backend aun no manda horario ni puesto por turno, solo el id del turno.
     const val SHIFT_SCHEDULE = "8:00 – 16:00"
     const val SHIFT_ROLE = "Maestra · Lactantes"
-    const val IS_ONLINE = true
-    const val PENDING_RECORDS = 0
-    val recentRecords = listOf(
-        AttendanceRecord("Mié 7 oct", "7:58 – 16:02", AttendanceStatus.OnTime),
-        AttendanceRecord("Mar 6 oct", "8:08 – 16:01", AttendanceStatus.MinorDelay),
-        AttendanceRecord("Lun 5 oct", "7:55 – 16:00", AttendanceStatus.OnTime),
-        AttendanceRecord("Vie 2 oct", "Sin registro", AttendanceStatus.Absent),
-        AttendanceRecord("Jue 1 oct", "7:57 – 16:00", AttendanceStatus.OnTime),
-    )
 
     const val REQUEST_DATE = "12 de octubre de 2026"
     val requestHistory = listOf(
@@ -52,11 +42,8 @@ internal object MockData {
     )
 
     // Responsable
-    const val MANAGER_NAME = "Elena"
+    // presentCount/delayedCount/absentCount ya vienen de la API (ver ManagerHomeDestination).
     const val MANAGER_ESTANCIA = "Arcoíris"
-    const val PRESENT_COUNT = 17
-    const val DELAYED_COUNT = 2
-    const val ABSENT_COUNT = 1
     const val PENDING_REQUESTS = 2
     val managerRequests = listOf(
         ManagerRequest(

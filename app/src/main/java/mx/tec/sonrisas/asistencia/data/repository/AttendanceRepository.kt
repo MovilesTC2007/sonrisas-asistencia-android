@@ -60,6 +60,9 @@ class AttendanceRepository(
         dao.pending().forEach { dao.upsert(sync(it.toModel()).toEntity()) }
     }
 
+    // Cuantos registros locales siguen sin confirmarse con el servidor (sin internet).
+    suspend fun pendingCount(): Int = dao.pendingCount()
+
     // Synced = el servidor lo guardo (o ya tenia ese uuid: 409, solo si conflictMeansSynced)
     // Pending = no hubo internet, se reintenta despues
     // Failed = el servidor lo rechazo

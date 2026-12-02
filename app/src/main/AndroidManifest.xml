@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Ubicacion para validar el registro de asistencia dentro del rango de la
          estancia (issue #30). FINE da precision; COARSE es el respaldo. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

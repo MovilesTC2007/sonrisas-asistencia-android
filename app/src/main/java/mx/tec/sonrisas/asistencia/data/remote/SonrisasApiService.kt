@@ -10,6 +10,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 // Endpoints del backend FastAPI. Agregar aqui los que se vayan necesitando.
+@Suppress("TooManyFunctions")
 interface SonrisasApiService {
     @POST("auth/login")
     suspend fun login(@Body body: LoginRequestDto): LoginResponseDto

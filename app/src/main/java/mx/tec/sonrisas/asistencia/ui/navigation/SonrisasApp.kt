@@ -39,21 +39,17 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
-import mx.tec.sonrisas.asistencia.data.model.SyncState
 import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBottomBar
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceConfirmationScreen
-import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.MyAttendanceScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestType
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestsScreen
-import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.ShiftStatus
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.CreateAccountScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LocationRequestScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LoginScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.DetailStaffScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerHomeScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RegisterStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffScreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
@@ -214,7 +210,6 @@ private fun NavGraphBuilder.accessGraph(
 private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: UserRole) {
     navigation(startDestination = SonrisasTab.Inicio.route, route = SonrisasRoutes.MAIN_GRAPH) {
         composable(SonrisasTab.Inicio.route) { entry ->
-            val scope = rememberCoroutineScope()
             val attendanceRepository = remember { AttendanceRepository() }
             var clockingIn by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { attendanceRepository.syncPending() }
@@ -224,56 +219,17 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                 rememberSonrisasToast("No se pudo registrar tu entrada (¿ya la registraste hoy?)")
             val showNoShiftToast = rememberSonrisasToast("No se encontró tu turno de hoy")
             when (role) {
-                UserRole.Empleado -> AttendanceScreen(
-                    userName = MockData.EMPLOYEE_NAME,
-                    shiftSchedule = MockData.SHIFT_SCHEDULE,
-                    shiftRole = MockData.SHIFT_ROLE,
-                    shiftStatus = ShiftStatus.NotClockedIn,
-                    recentRecords = MockData.recentRecords,
-                    isOnline = MockData.IS_ONLINE,
-                    pendingRecordsCount = MockData.PENDING_RECORDS,
-                    onClockActionClick = {
-                        if (!clockingIn) {
-                            clockingIn = true
-                            scope.launch {
-                                val result = attendanceRepository.clockIn()
-                                clockingIn = false
-                                when (result?.syncState) {
-                                    SyncState.Synced -> entry.ifResumed {
-                                        navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION)
-                                    }
-                                    SyncState.Pending -> showNoConnectionToast()
-                                    SyncState.Failed -> showClockInRejectedToast()
-                                    null -> showNoShiftToast()
-                                }
-                            }
-                        }
-                    },
+                UserRole.Empleado -> EmpleadoHomeDestination(
+                    navController = navController,
+                    entry = entry,
+                    attendanceRepository = attendanceRepository,
+                    clockingIn = clockingIn,
+                    onClockingInChange = { clockingIn = it },
+                    showNoConnectionToast = showNoConnectionToast,
+                    showClockInRejectedToast = showClockInRejectedToast,
+                    showNoShiftToast = showNoShiftToast,
                 )
-
-                UserRole.Responsable -> ManagerHomeScreen(
-                    managerName = MockData.MANAGER_NAME,
-                    presentCount = MockData.PRESENT_COUNT,
-                    delayedCount = MockData.DELAYED_COUNT,
-                    absentCount = MockData.ABSENT_COUNT,
-                    coverage = MockData.areaCoverage,
-                    pendingRequestsCount = MockData.PENDING_REQUESTS,
-                    onIncidenceClick = {
-                        entry.ifResumed { navController.navigate(ManagementRoutes.INCIDENCE_LIST) }
-                    },
-                    onRequestsClick = {
-                        entry.ifResumed { navController.navigate(ManagementRoutes.REQUESTS_LIST) }
-                    },
-                    onRegisterMultipleClick = {
-                        entry.ifResumed { navController.navigate(SonrisasRoutes.REGISTER_STAFF) }
-                    },
-                    onMovePersonClick = {
-                        entry.ifResumed { navController.navigate(ManagementRoutes.ASSIGN_SHIFT) }
-                    },
-                    onViewTodayListClick = {
-                        entry.ifResumed { navController.navigate(ManagementRoutes.TODAY_LIST) }
-                    },
-                )
+                UserRole.Responsable -> ManagerHomeDestination(navController, entry, attendanceRepository)
                 UserRole.Direccion -> DireccionHomeDestination(navController, entry)
             }
         }
