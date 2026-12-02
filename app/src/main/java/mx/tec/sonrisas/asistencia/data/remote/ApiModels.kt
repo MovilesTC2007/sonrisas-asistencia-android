@@ -36,3 +36,5 @@ data class AttendanceRequestDto(
     val notes: String?,
     val uuid: String,
 )
+
+data class ShiftDto(@SerializedName("shift_id") val shiftId: String)

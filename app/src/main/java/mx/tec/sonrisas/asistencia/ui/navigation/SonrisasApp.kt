@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,6 +39,8 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
+import mx.tec.sonrisas.asistencia.data.model.SyncState
+import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBottomBar
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceConfirmationScreen
@@ -211,6 +214,8 @@ private fun NavGraphBuilder.accessGraph(
 private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: UserRole) {
     navigation(startDestination = SonrisasTab.Inicio.route, route = SonrisasRoutes.MAIN_GRAPH) {
         composable(SonrisasTab.Inicio.route) { entry ->
+            val scope = rememberCoroutineScope()
+            val attendanceRepository = remember { AttendanceRepository() }
             when (role) {
                 UserRole.Empleado -> AttendanceScreen(
                     userName = MockData.EMPLOYEE_NAME,
@@ -221,7 +226,12 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                     isOnline = MockData.IS_ONLINE,
                     pendingRecordsCount = MockData.PENDING_RECORDS,
                     onClockActionClick = {
-                        entry.ifResumed { navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION) }
+                        scope.launch {
+                            val saved = attendanceRepository.clockIn()
+                            if (saved != null && saved.syncState != SyncState.Failed) {
+                                entry.ifResumed { navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION) }
+                            }
+                        }
                     },
                 )
 

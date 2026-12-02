@@ -1,15 +1,39 @@
 package mx.tec.sonrisas.asistencia.data.repository
 
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.model.Attendance
 import mx.tec.sonrisas.asistencia.data.model.SyncState
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.RetrofitClient
 import mx.tec.sonrisas.asistencia.data.remote.SonrisasApiService
+import retrofit2.HttpException
 
 private const val HTTP_CONFLICT = 409
 
 class AttendanceRepository(private val api: SonrisasApiService = RetrofitClient.api) {
+
+    // Registra la entrada de hoy del usuario con sesion. Devuelve null si no hay usuario
+    // o no se pudo obtener su turno (sin turno no hay shift_id y el backend rechaza el registro).
+    // No se manda status: el backend decide Late/Attended con la hora de entrada y la tolerancia.
+    suspend fun clockIn(): Attendance? {
+        val user = UserPreferencesRepository.currentUser()
+        val shiftId = user?.let { firstShiftId(it.userId) }
+        return if (user != null && shiftId != null) {
+            sync(
+                Attendance(
+                    userId = user.userId,
+                    shiftId = shiftId,
+                    attendanceDate = LocalDate.now().toString(),
+                    checkIn = Instant.now().toString(),
+                ),
+            )
+        } else {
+            null
+        }
+    }
 
     // Synced = el servidor lo guardo (o ya lo tenia, 409)
     // Pending = no hubo internet, se reintenta despues
@@ -34,5 +58,13 @@ class AttendanceRepository(private val api: SonrisasApiService = RetrofitClient.
         } catch (ignored: IOException) {
             attendance.copy(syncState = SyncState.Pending)
         }
+    }
+
+    private suspend fun firstShiftId(userId: String): String? = try {
+        api.getUserShifts(userId).firstOrNull()?.shiftId
+    } catch (ignored: IOException) {
+        null
+    } catch (ignored: HttpException) {
+        null
     }
 }

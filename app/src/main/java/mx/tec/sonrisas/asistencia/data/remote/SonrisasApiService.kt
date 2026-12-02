@@ -30,4 +30,7 @@ interface SonrisasApiService {
     // sin que Retrofit lance excepcion. AuthInterceptor agrega el token.
     @POST("attendance")
     suspend fun createAttendance(@Body body: AttendanceRequestDto): Response<ResponseBody>
+
+    @GET("users/{userId}/shifts")
+    suspend fun getUserShifts(@Path("userId") userId: String): List<ShiftDto>
 }
