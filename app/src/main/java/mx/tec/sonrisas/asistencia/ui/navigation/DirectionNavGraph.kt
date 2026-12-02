@@ -1,5 +1,18 @@
 package mx.tec.sonrisas.asistencia.ui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -15,16 +30,22 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import java.util.Map.entry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.DaycareRepository
+import mx.tec.sonrisas.asistencia.data.remote.ApiError
+import mx.tec.sonrisas.asistencia.data.remote.ApiException
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ChangeEventDetailScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ChangeHistoryScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ChangeKind
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.DireccionProfileScreen
+import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciaDetail
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciaDetailScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciaFilter
+import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciaListItem
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciasListScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ExportContent
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.HistoryPeriod
@@ -44,6 +65,9 @@ import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.TransferStep
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterChanges
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterEstancias
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
+import mx.tec.sonrisas.asistencia.ui.theme.AccentOrange
+import mx.tec.sonrisas.asistencia.ui.theme.BgCream
+import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 
 private const val REFRESH_MOCK_MS = 800L
 
@@ -129,13 +153,27 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
             route = SonrisasRoutes.ESTANCIA_DETAIL,
             arguments = listOf(navArgument(SonrisasRoutes.ESTANCIA_ID_ARG) { type = NavType.IntType }),
         ) { entry ->
-            val estancia = entry.arguments
-                ?.getInt(SonrisasRoutes.ESTANCIA_ID_ARG)
-                ?.let { MockData.estanciaDetail(it) }
+            val index = entry.arguments?.getInt(SonrisasRoutes.ESTANCIA_ID_ARG)
+            val summary = index?.let { DaycareRepository.summaryAt(it) }
 
-            if (estancia == null) {
+            if (index == null || summary == null) {
                 LaunchedEffect(Unit) { navController.popBackStack() }
             } else {
+                // Encabezado con datos reales del API (nombre, direccion, cobertura).
+                // Areas / personal / metricas del mes quedan vacias hasta cablear los
+                // endpoints de asistencia por estancia (ver issue #30).
+                val estancia = EstanciaDetail(
+                    id = index,
+                    name = summary.name,
+                    present = summary.activePersonnel,
+                    total = summary.requiredStaff,
+                    manager = "",
+                    city = summary.address,
+                    areas = emptyList(),
+                    month = "",
+                    metrics = emptyList(),
+                    people = emptyList(),
+                )
                 EstanciaDetailScreen(
                     estancia = estancia,
                     onBack = { entry.ifResumed { navController.popBackStack() } },
@@ -228,14 +266,74 @@ private fun EstanciasListDestination(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
 
-    EstanciasListScreen(
-        estancias = filterEstancias(MockData.estancias, query, filter),
-        query = query,
-        onQueryChange = { query = it },
-        selectedFilter = filter,
-        onFilterChange = { filter = it },
-        onEstanciaClick = onEstanciaClick,
-    )
+    // Estado de la carga desde el API (issue #30): la lista real, si esta cargando,
+    // y el error de red si lo hubo. reloadKey se incrementa para reintentar.
+    var estancias by remember { mutableStateOf<List<EstanciaListItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<ApiError?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(reloadKey) {
+        isLoading = true
+        error = null
+        DaycareRepository.list()
+            .onSuccess { list ->
+                // El id es el indice en la lista cargada; DaycareRepository.daycareIdAt
+                // lo traduce al UUID real al abrir el detalle.
+                estancias = list.mapIndexed { index, d ->
+                    EstanciaListItem(
+                        id = index,
+                        name = d.name,
+                        city = d.address,
+                        presentCount = d.activePersonnel,
+                        requiredCount = d.requiredStaff,
+                    )
+                }
+            }
+            .onFailure { e -> error = (e as? ApiException)?.error ?: ApiError.Server(e.message ?: "Error") }
+        isLoading = false
+    }
+
+    when {
+        isLoading -> Box(
+            modifier = Modifier.fillMaxSize().background(BgCream),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = AccentOrange)
+        }
+
+        error != null -> {
+            val currentError = error
+            val (icon, message) = when (currentError) {
+                ApiError.NoConnection -> Icons.Outlined.CloudOff to "Sin conexión · No se pudieron cargar las estancias"
+                ApiError.Timeout -> Icons.Outlined.HourglassEmpty to "Está tardando · Toca para reintentar"
+                else ->
+                    Icons.Outlined.ErrorOutline to
+                        ((currentError as? ApiError.Server)?.message ?: "No se pudieron cargar las estancias")
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(BgCream)
+                    .statusBarsPadding()
+                    .padding(horizontal = Spacing.xl),
+            ) {
+                Spacer(Modifier.height(Spacing.md))
+                SonrisasTopBar(title = "Estancias")
+                Spacer(Modifier.height(Spacing.lg))
+                SonrisasNoticeBanner(icon = icon, message = message, onClick = { reloadKey++ })
+            }
+        }
+
+        else -> EstanciasListScreen(
+            estancias = filterEstancias(estancias, query, filter),
+            query = query,
+            onQueryChange = { query = it },
+            selectedFilter = filter,
+            onFilterChange = { filter = it },
+            onEstanciaClick = onEstanciaClick,
+        )
+    }
 }
 
 // Reportes

@@ -47,4 +47,12 @@ interface SonrisasApiService {
         @Path("daycareId") daycareId: String,
         @Query("date") date: String,
     ): List<DaycareAttendanceDto>
+
+    // Estancias (issue #30). El AuthInterceptor ya mete el token, por eso aqui
+    // no se pasa el header a mano.
+    @GET("daycares")
+    suspend fun getDaycares(): List<DaycareSummaryDto>
+
+    @GET("daycares/{id}")
+    suspend fun getDaycare(@Path("id") daycareId: String): DaycareDto
 }
