@@ -15,7 +15,6 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ChangeEventDetailScreen
@@ -40,57 +39,56 @@ import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatsPeriod
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterChanges
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterEstancias
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
-
-private const val REFRESH_MOCK_MS = 800L
+import mx.tec.sonrisas.asistencia.data.DireccionRepository
+import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
+import mx.tec.sonrisas.asistencia.ui.components.LoadStateContent
+import mx.tec.sonrisas.asistencia.ui.components.rememberLoad
 
 // Panel
-
 @Composable
 internal fun DireccionHomeDestination(
     navController: NavHostController,
     entry: NavBackStackEntry,
 ) {
-    var isRefreshing by remember { mutableStateOf(false) }
-    var updatedLabel by rememberSaveable { mutableStateOf(MockData.UPDATED_LABEL) }
-    val scope = rememberCoroutineScope()
+    // El nombre sale del perfil guardado al iniciar sesión: no hace falta otra llamada.
+    var directorName by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        UserPreferencesRepository.currentUser()?.let { directorName = "${it.name} ${it.lastname}" }
+    }
+    val load = rememberLoad { DireccionRepository.overview() }
 
-    ManagementDashboardScreen(
-        directorName = MockData.DIRECTOR_NAME,
-        dateLabel = MockData.TODAY_LABEL,
-        updatedLabel = updatedLabel,
-        isRefreshing = isRefreshing,
-        onRefresh = {
-            scope.launch {
-                isRefreshing = true
-                delay(REFRESH_MOCK_MS)
-                updatedLabel = "Actualizado hace un momento"
-                isRefreshing = false
-            }
-        },
-        totalStaff = MockData.TOTAL_STAFF,
-        presentToday = MockData.PRESENT_TODAY,
-        hiresThisMonth = MockData.HIRES_THIS_MONTH,
-        departuresThisMonth = MockData.DEPARTURES_THIS_MONTH,
-        monthName = MockData.MONTH_NAME,
-        alertCount = MockData.alertCount,
-        worstCoverage = MockData.worstCoverage,
-        totalEstancias = MockData.TOTAL_ESTANCIAS,
-        weeklyAbsenteeism = MockData.weeklyAbsenteeism,
-        onAlertClick = {
-            entry.ifResumed {
-                navController.navigate(SonrisasRoutes.estanciasList(EstanciaFilter.WithAlert.name))
-            }
-        },
-        onEstanciaClick = { id ->
-            entry.ifResumed { navController.navigate(SonrisasRoutes.estanciaDetail(id)) }
-        },
-        onViewAllClick = {
-            entry.ifResumed { navController.navigate(SonrisasRoutes.estanciasList()) }
-        },
-        onNewResponsableClick = {
-            entry.ifResumed { navController.navigate(SonrisasRoutes.NEW_RESPONSABLE) }
-        },
-    )
+    LoadStateContent(load) { data ->
+        ManagementDashboardScreen(
+            directorName = directorName,
+            dateLabel = todayLabel(),
+            updatedLabel = remember(data) { updatedLabel() },
+            isRefreshing = load.isRefreshing,
+            onRefresh = load.reload,
+            totalStaff = data.totalStaff,
+            presentToday = data.presentToday,
+            hiresThisMonth = data.hiresMonth,
+            departuresThisMonth = data.departuresMonth,
+            monthName = currentMonthName(),
+            alertCount = data.alertCount,
+            worstCoverage = remember(data) { data.worstCoverage.map { it.toListItem() } },
+            totalEstancias = data.totalDaycares,
+            weeklyAbsenteeism = remember(data) { data.weeklyAbsenteeism.map { it.toModel() } },
+            onAlertClick = {
+                entry.ifResumed {
+                    navController.navigate(SonrisasRoutes.estanciasList(EstanciaFilter.WithAlert.name))
+                }
+            },
+            onEstanciaClick = { id ->
+                entry.ifResumed { navController.navigate(SonrisasRoutes.estanciaDetail(id)) }
+            },
+            onViewAllClick = {
+                entry.ifResumed { navController.navigate(SonrisasRoutes.estanciasList()) }
+            },
+            onNewResponsableClick = {
+                entry.ifResumed { navController.navigate(SonrisasRoutes.NEW_RESPONSABLE) }
+            },
+        )
+    }
 }
 
 // Estancias
@@ -223,15 +221,19 @@ private fun EstanciasListDestination(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
+    val load = rememberLoad { DireccionRepository.daycares() }
 
-    EstanciasListScreen(
-        estancias = filterEstancias(MockData.estancias, query, filter),
-        query = query,
-        onQueryChange = { query = it },
-        selectedFilter = filter,
-        onFilterChange = { filter = it },
-        onEstanciaClick = onEstanciaClick,
-    )
+    LoadStateContent(load) { data ->
+        val items = remember(data) { data.items.map { it.toListItem() } }
+        EstanciasListScreen(
+            estancias = filterEstancias(items, query, filter),
+            query = query,
+            onQueryChange = { query = it },
+            selectedFilter = filter,
+            onFilterChange = { filter = it },
+            onEstanciaClick = onEstanciaClick,
+        )
+    }
 }
 
 // Reportes

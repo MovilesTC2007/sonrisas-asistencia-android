@@ -60,7 +60,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.StatusGreenTint
 
 data class WeekdayAbsenteeism(
     val dayLabel: String,
-    val absencePercent: Float,
+    val absencePercent: Float?,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -263,9 +263,11 @@ internal fun WeeklyAbsenteeismChart(
     data: List<WeekdayAbsenteeism>,
     modifier: Modifier = Modifier,
 ) {
-    val maxPercent = (data.maxOfOrNull { it.absencePercent } ?: 1f).coerceAtLeast(1f)
+    val maxPercent = (data.mapNotNull { it.absencePercent }.maxOrNull() ?: 1f).coerceAtLeast(1f)
     val chartDescription = "Ausentismo promedio semanal: " +
-        data.joinToString { "${it.dayLabel} ${it.absencePercent.roundToInt()} por ciento" }
+        data.joinToString { day ->
+            "${day.dayLabel} " + (day.absencePercent?.let { "${it.roundToInt()} por ciento" } ?: "sin datos")
+        }
 
     Row(
         modifier = modifier
@@ -274,13 +276,13 @@ internal fun WeeklyAbsenteeismChart(
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         data.forEach { item ->
-            val fraction = item.absencePercent / maxPercent
+            val fraction = (item.absencePercent ?: 0f) / maxPercent
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "${item.absencePercent.roundToInt()}%",
+                    text = item.absencePercent?.let { "${it.roundToInt()}%" } ?: "–",
                     style = SonrisasTextStyle.Caption.copy(fontWeight = FontWeight.SemiBold),
                     color = InkPrimary,
                 )
