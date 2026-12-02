@@ -22,7 +22,8 @@ object AuthRepository {
             val login = apiCall { api.login(LoginRequestDto(email, password)) }
             val role = apiCall { api.getRole(login.user.roleId, "Bearer ${login.accessToken}") }
             TokenStore.saveSession(login.accessToken, role.description)
-            UserPreferencesRepository.save(login.user.toCachedUser())
+            val shiftId = runCatching { api.getUserShifts(login.user.userId).firstOrNull()?.shiftId }.getOrNull()
+            UserPreferencesRepository.save(login.user.toCachedUser(shiftId))
             roleFrom(role.description)
         }
     }
@@ -52,7 +53,7 @@ object AuthRepository {
         throw AuthException(detail ?: "Error del servidor (${e.code()})", cause = e)
     }
 
-    private fun UserDto.toCachedUser() = CachedUser(
+    private fun UserDto.toCachedUser(shiftId: String? = null) = CachedUser(
         userId = userId,
         daycareId = daycareId,
         name = name,
@@ -61,5 +62,6 @@ object AuthRepository {
         roleId = roleId,
         positionId = positionId,
         isActive = isActive,
+        shiftId = shiftId,
     )
 }

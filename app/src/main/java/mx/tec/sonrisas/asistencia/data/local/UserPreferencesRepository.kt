@@ -22,6 +22,7 @@ data class CachedUser(
     val roleId: String,
     val positionId: String?,
     val isActive: Boolean,
+    val shiftId: String? = null,
 )
 
 object UserPreferencesRepository {
@@ -34,6 +35,7 @@ object UserPreferencesRepository {
         val ROLE_ID = stringPreferencesKey("role_id")
         val POSITION_ID = stringPreferencesKey("position_id")
         val IS_ACTIVE = booleanPreferencesKey("is_active")
+        val SHIFT_ID = stringPreferencesKey("shift_id")
     }
 
     private lateinit var appContext: Context
@@ -50,6 +52,7 @@ object UserPreferencesRepository {
                 roleId = prefs[Keys.ROLE_ID].orEmpty(),
                 positionId = prefs[Keys.POSITION_ID],
                 isActive = prefs[Keys.IS_ACTIVE] ?: false,
+                shiftId = prefs[Keys.SHIFT_ID],
             )
         }
 
@@ -69,6 +72,13 @@ object UserPreferencesRepository {
             prefs[Keys.ROLE_ID] = cachedUser.roleId
             cachedUser.positionId?.let { prefs[Keys.POSITION_ID] = it }
             prefs[Keys.IS_ACTIVE] = cachedUser.isActive
+            cachedUser.shiftId?.let { prefs[Keys.SHIFT_ID] = it }
+        }
+    }
+
+    suspend fun saveShiftId(shiftId: String) {
+        appContext.userDataStore.edit { prefs ->
+            prefs[Keys.SHIFT_ID] = shiftId
         }
     }
 

@@ -222,7 +222,6 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                 rememberSonrisasToast("Sin conexión: tu entrada quedó guardada y se enviará al reconectar")
             val showClockInRejectedToast =
                 rememberSonrisasToast("No se pudo registrar tu entrada (¿ya la registraste hoy?)")
-            val showNoShiftToast = rememberSonrisasToast("No se encontró tu turno de hoy")
             when (role) {
                 UserRole.Empleado -> AttendanceScreen(
                     userName = MockData.EMPLOYEE_NAME,
@@ -238,13 +237,12 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                             scope.launch {
                                 val result = attendanceRepository.clockIn()
                                 clockingIn = false
-                                when (result?.syncState) {
+                                when (result.syncState) {
                                     SyncState.Synced -> entry.ifResumed {
                                         navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION)
                                     }
                                     SyncState.Pending -> showNoConnectionToast()
                                     SyncState.Failed -> showClockInRejectedToast()
-                                    null -> showNoShiftToast()
                                 }
                             }
                         }

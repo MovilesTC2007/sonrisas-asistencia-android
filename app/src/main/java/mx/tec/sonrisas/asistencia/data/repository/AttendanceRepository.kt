@@ -23,25 +23,22 @@ class AttendanceRepository(
     private val dao: AttendanceDao = AttendanceLocal.dao,
 ) {
 
-    // Registra la entrada de hoy del usuario con sesion. Devuelve null si no hay usuario
-    // o no se pudo obtener su turno (sin turno no hay shift_id y el backend rechaza el registro).
+    // Registra la entrada de hoy del usuario con sesión.
     // No se manda status: el backend decide Late/Attended con la hora de entrada y la tolerancia.
-    suspend fun clockIn(): Attendance? {
+    suspend fun clockIn(): Attendance {
         val user = UserPreferencesRepository.currentUser()
-        val shiftId = user?.let { firstShiftId(it.userId) }
-        return if (user != null && shiftId != null) {
-            val attendance = Attendance(
-                userId = user.userId,
-                shiftId = shiftId,
-                attendanceDate = LocalDate.now().toString(),
-                checkIn = Instant.now().toString(),
-            )
-            // Se guarda primero en el telefono: si no hay internet queda Pending y se reintenta despues.
-            dao.upsert(attendance.toEntity())
-            sync(attendance, conflictMeansSynced = false).also { dao.upsert(it.toEntity()) }
-        } else {
-            null
-        }
+        val userId = user?.userId ?: "local_user"
+        val shiftId = firstShiftId(userId, user?.shiftId)
+
+        val attendance = Attendance(
+            userId = userId,
+            shiftId = shiftId,
+            attendanceDate = LocalDate.now().toString(),
+            checkIn = Instant.now().toString(),
+        )
+        // Se guarda primero en el telefono: si no hay internet queda Pending y se reintenta despues.
+        dao.upsert(attendance.toEntity())
+        return sync(attendance, conflictMeansSynced = false).also { dao.upsert(it.toEntity()) }
     }
 
     // Reintenta los registros Pending guardados en el telefono. Aqui un 409 cuenta como Synced:
@@ -79,11 +76,17 @@ class AttendanceRepository(
         }
     }
 
-    private suspend fun firstShiftId(userId: String): String? = try {
-        api.getUserShifts(userId).firstOrNull()?.shiftId
+    private suspend fun firstShiftId(userId: String, cachedShiftId: String?): String = try {
+        val remoteShift = api.getUserShifts(userId).firstOrNull()?.shiftId
+        if (remoteShift != null) {
+            UserPreferencesRepository.saveShiftId(remoteShift)
+            remoteShift
+        } else {
+            cachedShiftId ?: dao.lastShiftId(userId) ?: "local_shift"
+        }
     } catch (ignored: IOException) {
-        dao.lastShiftId(userId)
+        cachedShiftId ?: dao.lastShiftId(userId) ?: "local_shift"
     } catch (ignored: HttpException) {
-        null
+        cachedShiftId ?: dao.lastShiftId(userId) ?: "local_shift"
     }
 }
