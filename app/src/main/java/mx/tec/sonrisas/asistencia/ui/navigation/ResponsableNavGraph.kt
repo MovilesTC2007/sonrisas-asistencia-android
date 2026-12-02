@@ -32,8 +32,6 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.NewStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RequestReviewScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfileScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayAttendanceEntry
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayAttendanceScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayListFilter
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TransferStaffScreen
 
 internal object ManagementRoutes {

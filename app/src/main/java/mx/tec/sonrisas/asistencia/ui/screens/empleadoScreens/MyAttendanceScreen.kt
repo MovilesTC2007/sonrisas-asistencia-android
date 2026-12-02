@@ -473,9 +473,14 @@ private fun SelectedDayRow(date: Int, records: Map<Int, DayRecord>) {
 private fun MyAttendanceTodayPreview() {
     SonrisasAsistenciasTheme {
         MyAttendanceContent(
-            records = SampleRecords, isLoading = false, hasError = false,
-            onMonthShown = { _, _ -> }, onRetry = {},
-            initialYear = 2026, initialMonth = 10, initialSelectedDay = 8,
+            records = SampleRecords,
+            isLoading = false,
+            hasError = false,
+            onMonthShown = { _, _ -> },
+            onRetry = {},
+            initialYear = 2026,
+            initialMonth = 10,
+            initialSelectedDay = 8,
         )
     }
 }
@@ -485,9 +490,14 @@ private fun MyAttendanceTodayPreview() {
 private fun MyAttendanceDelayPreview() {
     SonrisasAsistenciasTheme {
         MyAttendanceContent(
-            records = SampleRecords, isLoading = false, hasError = false,
-            onMonthShown = { _, _ -> }, onRetry = {},
-            initialYear = 2026, initialMonth = 10, initialSelectedDay = 6,
+            records = SampleRecords,
+            isLoading = false,
+            hasError = false,
+            onMonthShown = { _, _ -> },
+            onRetry = {},
+            initialYear = 2026,
+            initialMonth = 10,
+            initialSelectedDay = 6,
         )
     }
 }
