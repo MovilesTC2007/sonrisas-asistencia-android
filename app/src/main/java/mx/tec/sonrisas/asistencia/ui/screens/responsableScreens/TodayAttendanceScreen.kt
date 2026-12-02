@@ -60,6 +60,8 @@ data class TodayAttendanceEntry(
     val area: String,
     val clockInTime: String?,
     val status: AttendanceStatus,
+    // Quien capturo el registro (RF-09). Null = no se muestra.
+    val registeredBy: String? = null,
 )
 
 @Composable
@@ -204,6 +206,15 @@ private fun TodayAttendanceRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            entry.registeredBy?.let { who ->
+                Text(
+                    text = "Registrado por $who",
+                    style = SonrisasTextStyle.Caption,
+                    color = InkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(Modifier.width(Spacing.sm))
         StatusChip(status = entry.status)

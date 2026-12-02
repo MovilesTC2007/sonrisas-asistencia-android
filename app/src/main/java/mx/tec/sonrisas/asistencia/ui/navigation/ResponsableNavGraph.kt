@@ -67,8 +67,8 @@ internal object ManagementRoutes {
 private val TodayEntries = listOf(
     TodayAttendanceEntry("Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
     TodayAttendanceEntry("Lucía Hernández", "Lactantes", "7:58", AttendanceStatus.OnTime),
-    TodayAttendanceEntry("Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay),
-    TodayAttendanceEntry("María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay),
+    TodayAttendanceEntry("Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay, "Elena Ruiz"),
+    TodayAttendanceEntry("María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay, "Elena Ruiz"),
     TodayAttendanceEntry("Sofía Ramírez", "Maternales", null, AttendanceStatus.Absent),
 )
 

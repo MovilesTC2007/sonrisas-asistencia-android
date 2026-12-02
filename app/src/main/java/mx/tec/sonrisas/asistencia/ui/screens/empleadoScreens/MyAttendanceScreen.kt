@@ -65,7 +65,12 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 // el enum y textStyle se añadio a AttendanceStatus
 private val CalendarDayStyle = SonrisasTextStyle.Body.copy(fontSize = 16.sp, lineHeight = 20.sp)
 
-private data class DayRecord(val status: AttendanceStatus, val detail: String)
+private data class DayRecord(
+    val status: AttendanceStatus,
+    val detail: String,
+    // Quien capturo el registro (RF-09). Null = no se muestra.
+    val registeredBy: String? = null,
+)
 
 private fun dateKey(year: Int, month: Int, day: Int) = year * 10_000 + month * 100 + day
 
@@ -75,9 +80,9 @@ private val SampleRecords: Map<Int, DayRecord> = mapOf(
     dateKey(2026, 10, 1) to DayRecord(AttendanceStatus.OnTime, "Entrada 7:52 · Salida 16:03"),
     dateKey(2026, 10, 2) to DayRecord(AttendanceStatus.Absent, "Sin registro de entrada"),
     dateKey(2026, 10, 5) to DayRecord(AttendanceStatus.OnTime, "Entrada 7:50 · Salida 16:01"),
-    dateKey(2026, 10, 6) to DayRecord(AttendanceStatus.MinorDelay, "Entrada 8:08 · Salida 16:05"),
+    dateKey(2026, 10, 6) to DayRecord(AttendanceStatus.MinorDelay, "Entrada 8:08 · Salida 16:05", "Elena Ruiz"),
     dateKey(2026, 10, 7) to DayRecord(AttendanceStatus.OnTime, "Entrada 7:56 · Salida 16:00"),
-    dateKey(2026, 10, 8) to DayRecord(AttendanceStatus.OnTime, "Entrada 7:55 · En turno"),
+    dateKey(2026, 10, 8) to DayRecord(AttendanceStatus.OnTime, "Entrada 7:55 · En turno", "Tú"),
 )
 
 private val MonthNames = listOf(
@@ -418,6 +423,14 @@ private fun SelectedDayRow(date: Int) {
                     style = SonrisasTextStyle.Caption,
                     color = InkSoft,
                 )
+                record?.registeredBy?.let { who ->
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        text = "Registrado por $who",
+                        style = SonrisasTextStyle.Caption,
+                        color = InkFaint,
+                    )
+                }
             }
             record?.let {
                 Icon(
