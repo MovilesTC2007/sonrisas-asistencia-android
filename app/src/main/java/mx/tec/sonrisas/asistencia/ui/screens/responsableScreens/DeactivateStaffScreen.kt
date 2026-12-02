@@ -16,7 +16,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,11 +40,12 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasFormField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasInfoCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasInfoTone
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasListCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPersonCard
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasRadioButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
-import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurpleDeep
 import mx.tec.sonrisas.asistencia.ui.theme.InkPrimary
@@ -67,11 +70,16 @@ fun DeactivateStaffScreen(
     personDetail: String = "Limpieza · Apoyo",
     initialReason: String = "Renuncia",
     lastDay: String = "30 de octubre de 2026",
-    onSaveClick: () -> Unit = {},
+    onSaveClick: (String) -> Unit = {},
     onBack: () -> Unit = {},
+    onLastDayClick: () -> Unit = {},
+    isLoading: Boolean = false,
+    isSaving: Boolean = false,
+    errorMessage: String? = null,
+    canSave: Boolean = true,
+    onRetry: () -> Unit = {},
 ) {
     var reason by rememberSaveable { mutableStateOf(initialReason) }
-    val showSavedToast = rememberSonrisasToast()
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -121,8 +129,21 @@ fun DeactivateStaffScreen(
                 SonrisasDateField(
                     value = lastDay,
                     label = "Último día",
-                    onClick = {},
+                    onClick = onLastDayClick,
                 )
+            }
+
+            if (isLoading) {
+                Spacer(Modifier.height(Spacing.md))
+                CircularProgressIndicator()
+            }
+            if (errorMessage != null) {
+                Spacer(Modifier.height(Spacing.md))
+                SonrisasNoticeBanner(
+                    icon = Icons.Outlined.ErrorOutline,
+                    message = errorMessage,
+                )
+                SonrisasPrimaryButton(text = "Reintentar", onClick = onRetry)
             }
 
             Spacer(Modifier.height(Spacing.xl))
@@ -133,13 +154,11 @@ fun DeactivateStaffScreen(
 
             Spacer(Modifier.height(Spacing.xxl + Spacing.sm))
             SonrisasOutlinedButton(
-                text = "Confirmar baja",
-                onClick = {
-                    onSaveClick()
-                    showSavedToast()
-                },
+                text = if (isSaving) "Guardando..." else "Confirmar baja",
+                onClick = { onSaveClick(reason) },
                 leadingIcon = Icons.Outlined.PersonRemove,
                 destructive = true,
+                enabled = canSave && !isLoading && !isSaving,
                 size = SonrisasButtonSize.Large,
             )
             Spacer(Modifier.height(Spacing.lg))

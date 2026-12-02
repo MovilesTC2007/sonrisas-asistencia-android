@@ -314,13 +314,16 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
             route = SonrisasRoutes.STAFF_DETAIL,
             arguments = listOf(navArgument(SonrisasRoutes.STAFF_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
+            val staffId = entry.arguments?.getString(SonrisasRoutes.STAFF_ID_ARG).orEmpty()
             DetailStaffScreen(
-                staffId = entry.arguments?.getString(SonrisasRoutes.STAFF_ID_ARG).orEmpty(),
+                staffId = staffId,
                 onBack = { entry.ifResumed { navController.popBackStack() } },
-                onEdit = { entry.ifResumed { navController.navigate(ManagementRoutes.ASSIGN_SHIFT) } },
-                onTransfer = { entry.ifResumed { navController.navigate(ManagementRoutes.TRANSFER_STAFF) } },
-                onDeactivate = { entry.ifResumed { navController.navigate(ManagementRoutes.DEACTIVATE) } },
-                onCorrectRecord = { entry.ifResumed { navController.navigate(ManagementRoutes.CORRECT_RECORD) } },
+                onEdit = { entry.ifResumed { navController.navigate(ManagementRoutes.assignShift(staffId)) } },
+                onTransfer = { entry.ifResumed { navController.navigate(ManagementRoutes.transferStaff(staffId)) } },
+                onDeactivate = { entry.ifResumed { navController.navigate(ManagementRoutes.deactivate(staffId)) } },
+                onCorrectRecord = {
+                    entry.ifResumed { navController.navigate(ManagementRoutes.correctRecord(staffId)) }
+                },
             )
         }
     }

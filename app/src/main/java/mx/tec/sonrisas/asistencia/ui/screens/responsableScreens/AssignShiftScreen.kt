@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,7 +38,6 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasShiftSchedule
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTextField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.components.WeekDay
-import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.InkFaint
 import mx.tec.sonrisas.asistencia.ui.theme.InkPrimary
@@ -73,9 +73,12 @@ fun AssignShiftScreen(
     onEntryTimeClick: () -> Unit = {},
     onExitTimeClick: () -> Unit = {},
     onSaveClick: () -> Unit = {},
+    isLoading: Boolean = false,
+    isSaving: Boolean = false,
+    errorMessage: String? = null,
+    canSave: Boolean = true,
+    onRetry: () -> Unit = {},
 ) {
-    val showSavedToast = rememberSonrisasToast()
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -108,13 +111,13 @@ fun AssignShiftScreen(
             )
         }
         Spacer(Modifier.height(Spacing.lg))
-        FieldLabel(text = "Rol")
+        FieldLabel(text = "Puesto")
         Spacer(Modifier.height(Spacing.sm))
         SonrisasDropdownField(
             value = roleName,
             options = roleOptions,
             onSelect = onRoleSelected,
-            label = "Rol",
+            label = "Puesto",
         )
         Spacer(Modifier.height(Spacing.lg))
         SonrisasShiftSchedule(
@@ -154,14 +157,28 @@ fun AssignShiftScreen(
             style = SonrisasTextStyle.Body,
             color = InkFaint,
         )
+        if (isLoading) {
+            Spacer(Modifier.height(Spacing.md))
+            CircularProgressIndicator()
+        }
+        if (errorMessage != null) {
+            Spacer(Modifier.height(Spacing.md))
+            SonrisasNoticeBanner(
+                icon = Icons.Outlined.ErrorOutline,
+                message = errorMessage,
+            )
+            SonrisasPrimaryButton(text = "Reintentar", onClick = onRetry)
+        }
         Spacer(Modifier.height(Spacing.xl))
         SonrisasPrimaryButton(
-            text = "Guardar cambios",
-            onClick = {
-                onSaveClick()
-                showSavedToast()
-            },
-            enabled = staffName.isNotBlank() && selectedDays.isNotEmpty() && timeError == null,
+            text = if (isSaving) "Guardando..." else "Guardar cambios",
+            onClick = onSaveClick,
+            enabled = canSave &&
+                !isLoading &&
+                !isSaving &&
+                staffName.isNotBlank() &&
+                selectedDays.isNotEmpty() &&
+                timeError == null,
         )
         Spacer(Modifier.height(Spacing.xxl))
     }
