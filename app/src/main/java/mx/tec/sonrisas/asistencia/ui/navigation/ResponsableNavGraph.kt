@@ -42,9 +42,11 @@ import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequest
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestStatus
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestsListScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.NewStaffScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RegisterStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RequestReviewScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfile
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfileScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffMember
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TransferStaffScreen
 
 internal object ManagementRoutes {
@@ -220,6 +222,42 @@ private fun RequestReviewDestination(
         errorMessage = errorMessage,
         onRetry = { retryKey++ },
         onBackClick = onBack,
+    )
+}
+
+// Registrar entrada de varias personas a la vez: candidatos = personal con turno hoy
+// (mismo origen que Incidencia), filtrados a quienes aun no tienen registro de entrada.
+@Composable
+internal fun RegisterStaffDestination(onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val showSaved = rememberSonrisasToast("Entradas registradas")
+    val showError = rememberSonrisasToast("No se pudieron registrar algunas entradas")
+    var staff by remember { mutableStateOf<List<StaffMember>>(emptyList()) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        StaffRepository.getIncidenceCandidates().onSuccess { records ->
+            staff = records
+                .filter { it.arrivalTime == null }
+                .map { StaffMember(id = it.userId, name = it.name, role = "", room = it.detail) }
+        }
+    }
+
+    RegisterStaffScreen(
+        staff = staff,
+        initialSelectedIds = staff.map { it.id }.toSet(),
+        onBack = onBack,
+        onRegisterEntry = { selectedIds ->
+            if (!isSaving) {
+                isSaving = true
+                scope.launch {
+                    val failed = selectedIds.count { id -> StaffRepository.registerAttendance(id).isFailure }
+                    isSaving = false
+                    if (failed == 0) showSaved() else showError()
+                    onBack()
+                }
+            }
+        },
     )
 }
 

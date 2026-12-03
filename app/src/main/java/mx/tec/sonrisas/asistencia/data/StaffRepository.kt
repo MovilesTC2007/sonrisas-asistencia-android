@@ -1,10 +1,12 @@
 package mx.tec.sonrisas.asistencia.data
 
 import java.time.DateTimeException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -13,6 +15,7 @@ import kotlinx.coroutines.withContext
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.remote.AreaCreateDto
 import mx.tec.sonrisas.asistencia.data.remote.AreaUpdateDto
+import mx.tec.sonrisas.asistencia.data.remote.AttendanceRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceUpdateDto
 import mx.tec.sonrisas.asistencia.data.remote.InvitationRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.PersonnelHistoryRequestDto
@@ -163,6 +166,7 @@ data class ManagerRequestRecord(
 object StaffRepository {
     private val api get() = RetrofitClient.api
     private val nonAssignablePositions = setOf("director", "encargado", "responsable", "dirección", "direccion")
+    private const val HTTP_CONFLICT = 409
 
     suspend fun getNewStaffOptions(): Result<NewStaffOptions> = withContext(Dispatchers.IO) {
         request {
@@ -742,6 +746,32 @@ object StaffRepository {
                         notes = "Motivo: $notes. Fecha de asistencia: ${correction.attendanceDate}.",
                     ),
                 )
+            }
+            Unit
+        }
+    }
+
+    // Registra la entrada de hoy de otra persona (Responsable registrando varias a la vez).
+    // Un 409 significa que esa persona ya tiene entrada hoy: no es error, se ignora.
+    suspend fun registerAttendance(userId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        request {
+            val shiftId = AuthRepository.apiCall { api.getUserShifts(userId) }.firstOrNull()?.shiftId
+                ?: error("Esta persona no tiene un turno asignado hoy.")
+            val response = AuthRepository.apiCall {
+                api.createAttendance(
+                    AttendanceRequestDto(
+                        userId = userId,
+                        shiftId = shiftId,
+                        attendanceDate = LocalDate.now().toString(),
+                        checkIn = Instant.now().toString(),
+                        status = null,
+                        notes = null,
+                        uuid = UUID.randomUUID().toString(),
+                    ),
+                )
+            }
+            if (!response.isSuccessful && response.code() != HTTP_CONFLICT) {
+                error("Error del servidor (${response.code()})")
             }
             Unit
         }

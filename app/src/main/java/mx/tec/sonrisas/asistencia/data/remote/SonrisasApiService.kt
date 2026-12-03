@@ -104,6 +104,9 @@ interface SonrisasApiService {
     @GET("requests/{requestId}")
     suspend fun getRequest(@Path("requestId") requestId: String): RequestDto
 
+    @POST("requests")
+    suspend fun createRequest(@Body body: RequestInDto): Map<String, String>
+
     @PUT("requests/{requestId}")
     suspend fun resolveRequest(
         @Path("requestId") requestId: String,

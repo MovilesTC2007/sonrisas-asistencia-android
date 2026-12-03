@@ -54,7 +54,7 @@ android {
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"${backendUrl("release", "https://copying-suspended-symphony-genesis.trycloudflare.com/")}\"",
+                "\"${backendUrl("release", "https://matched-excellent-planner-acceptable.trycloudflare.com/")}\"",
             )
             signingConfig = signingConfigs.getByName("debug")
         }

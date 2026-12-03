@@ -113,6 +113,12 @@ data class RequestResolveDto(
     val notes: String?,
 )
 
+data class RequestInDto(
+    @SerializedName("user_id") val userId: String,
+    val type: String,
+    val notes: String?,
+)
+
 data class AttendanceDto(
     @SerializedName("user_id") val userId: String,
     @SerializedName("shift_id") val shiftId: String,

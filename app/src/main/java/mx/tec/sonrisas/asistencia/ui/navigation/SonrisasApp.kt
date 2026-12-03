@@ -38,19 +38,20 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.EmployeeRequestRepository
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
 import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBottomBar
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceConfirmationScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.MyAttendanceScreen
+import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestHistoryItem
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestType
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestsScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.CreateAccountScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LocationRequestScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LoginScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.DetailStaffScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RegisterStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableHomeScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffScreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
@@ -312,11 +313,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
         }
 
         pushComposable(SonrisasRoutes.REGISTER_STAFF) { entry ->
-            RegisterStaffScreen(
-                onBack = { entry.ifResumed { navController.popBackStack() } },
-                // PARA Mockup
-                onRegisterEntry = { _ -> entry.ifResumed { navController.popBackStack() } },
-            )
+            RegisterStaffDestination(onBack = { entry.ifResumed { navController.popBackStack() } })
         }
         pushComposable(
             route = SonrisasRoutes.STAFF_DETAIL,
@@ -339,18 +336,41 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
 
 @Composable
 private fun EmployeeRequestsDestination() {
+    val scope = rememberCoroutineScope()
+    val showSent = rememberSonrisasToast("Solicitud enviada")
+    val showError = rememberSonrisasToast("No se pudo enviar la solicitud")
     var selectedType by rememberSaveable { mutableStateOf(RequestType.Permission) }
     var reason by rememberSaveable { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(emptyList<RequestHistoryItem>()) }
+    var retryKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(retryKey) {
+        EmployeeRequestRepository.myRequests().onSuccess { history = it }
+    }
 
     RequestsScreen(
         selectedType = selectedType,
         dateText = MockData.REQUEST_DATE,
         reason = reason,
-        history = MockData.requestHistory,
+        history = history,
         onTypeSelected = { selectedType = it },
         onReasonChange = { reason = it },
-        // Mockup
-        onSendClick = { reason = "" },
+        onSendClick = {
+            if (!isSending) {
+                isSending = true
+                scope.launch {
+                    EmployeeRequestRepository.submitRequest(selectedType, reason)
+                        .onSuccess {
+                            reason = ""
+                            showSent()
+                            retryKey++
+                        }
+                        .onFailure { showError() }
+                    isSending = false
+                }
+            }
+        },
     )
 }
 
