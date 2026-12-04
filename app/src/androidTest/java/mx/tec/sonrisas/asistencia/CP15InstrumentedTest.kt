@@ -50,6 +50,11 @@ class CP15InstrumentedTest {
     @Test
     fun CP15_privacyNoticeReachableFromCreateAccount() {
         rule.waitForIdle()
+        // Instalacion limpia: la app abre en Bienvenida; ir a Login, donde esta "Código de invitación".
+        val enLogin = waitForText(CREATE_ACCOUNT_TEXT, timeoutMs = 2_000)
+        if (!enLogin) {
+            rule.onAllNodesWithText("Iniciar sesión", substring = true, ignoreCase = true)[0].performClick()
+        }
         assertTrue(
             "No encontre '$CREATE_ACCOUNT_TEXT' en la pantalla inicial; ajusta la constante",
             waitForText(CREATE_ACCOUNT_TEXT),
@@ -64,7 +69,12 @@ class CP15InstrumentedTest {
             waitForText("Leer aviso de privacidad"),
         )
         rule.onAllNodesWithText("Leer aviso de privacidad", substring = true, ignoreCase = true)[0].performClick()
-        assertTrue("El aviso de privacidad no abre su pantalla", waitForText("Leí y acepto el aviso de privacidad"))
+        assertTrue("El aviso de privacidad no abre su pantalla", waitForText("Desliza para leer todo el aviso"))
+        assertTrue(
+            "La pantalla del aviso debe ser de solo lectura (sin casilla de aceptacion)",
+            rule.onAllNodesWithText("Leí y acepto el aviso de privacidad", substring = true, ignoreCase = true)
+                .fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     private companion object {
