@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -15,9 +17,13 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.data.DaycareRepository
+import mx.tec.sonrisas.asistencia.data.local.DeviceFlags
+import mx.tec.sonrisas.asistencia.data.remote.ApiError
+import mx.tec.sonrisas.asistencia.data.remote.ApiException
 import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.location.hasLocationPermission
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.AccountDetail
@@ -112,30 +118,75 @@ internal fun NavHostController.goToLogin() {
     }
 }
 
+// Valida los campos y bloquea un minuto tras 5 intentos fallidos (ver DeviceFlags).
 @Composable
 private fun LoginDestination(onSignedIn: (UserRole) -> Unit, onInviteCode: () -> Unit) {
     val scope = rememberCoroutineScope()
     var isLoading by rememberSaveable { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var lockedUntil by remember { mutableLongStateOf(DeviceFlags.loginLockedUntil()) }
+    var lockedSeconds by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(lockedUntil) {
+        while (true) {
+            val left = lockedUntil - System.currentTimeMillis()
+            lockedSeconds = if (left > 0) ((left + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND).toInt() else 0
+            if (left <= 0) break
+            delay(MILLIS_PER_SECOND)
+        }
+    }
+
     LoginScreen(
         isLoading = isLoading,
         errorMessage = errorMessage,
+        lockedSeconds = lockedSeconds,
         onLogin = onLogin@{ email, password ->
-            if (isLoading) return@onLogin
+            if (isLoading || lockedSeconds > 0) return@onLogin
+            if (email.isBlank() || password.isBlank()) {
+                errorMessage = "Escribe tu correo y tu contraseña."
+                return@onLogin
+            }
             isLoading = true
             errorMessage = null
             scope.launch {
-                AuthRepository.login(email, password)
-                    .onSuccess(onSignedIn)
-                    .onFailure { errorMessage = it.message ?: "No se pudo iniciar sesión" }
+                AuthRepository.login(email.trim(), password)
+                    .onSuccess {
+                        DeviceFlags.resetFailedLogins()
+                        onSignedIn(it)
+                    }
+                    .onFailure { error ->
+                        val failure = registerLoginFailure(error)
+                        failure.lockedUntil?.let { lockedUntil = it }
+                        errorMessage = failure.message
+                    }
                 isLoading = false
             }
         },
         onForgotPassword = {
-            errorMessage = "Por ahora la contraseña no se puede recuperar desde la app. Pide ayuda a tu responsable."
+            errorMessage = "La contraseña no se puede recuperar desde la app. Pide ayuda a tu responsable."
         },
         onInviteCode = onInviteCode,
     )
+}
+
+private const val MILLIS_PER_SECOND = 1_000L
+private const val LOW_ATTEMPTS = 2
+
+private data class LoginFailure(val message: String, val lockedUntil: Long?)
+
+// Solo un rechazo del servidor cuenta como intento; sin internet no.
+private fun registerLoginFailure(error: Throwable): LoginFailure {
+    val message = error.message ?: "No se pudo iniciar sesión"
+    if ((error as? ApiException)?.error !is ApiError.Server) return LoginFailure(message, null)
+    val serverLimited = "429" in message || "Rate limit" in message
+    val lockedUntil = DeviceFlags.registerFailedLogin(serverLimited)
+    val attemptsLeft = DeviceFlags.loginAttemptsLeft()
+    val text = when {
+        attemptsLeft == 1 -> "$message. Te queda 1 intento."
+        attemptsLeft <= LOW_ATTEMPTS -> "$message. Te quedan $attemptsLeft intentos."
+        else -> message
+    }
+    return LoginFailure(text, lockedUntil.takeIf { it > 0 })
 }
 
 @Composable

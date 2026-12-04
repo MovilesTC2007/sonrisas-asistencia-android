@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mx.tec.sonrisas.asistencia.data.local.CachedUser
 import mx.tec.sonrisas.asistencia.data.local.DeviceFlags
+import mx.tec.sonrisas.asistencia.data.local.OfflineCache
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.remote.LoginRequestDto
@@ -44,6 +45,7 @@ object AuthRepository {
         TokenStore.clear()
         TokenStore.consumeSessionExpired()
         UserPreferencesRepository.clear()
+        OfflineCache.clear()
     }
 
     fun hasSession(): Boolean = TokenStore.hasSession()

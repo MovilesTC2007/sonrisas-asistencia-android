@@ -194,7 +194,7 @@ private fun OutOfRangeNote(modifier: Modifier = Modifier) {
             modifier = Modifier.size(20.dp),
         )
         Text(
-            text = "Tu entrada quedó fuera del rango de la estancia. Tu responsable la revisará.",
+            text = "No pudimos confirmar que estuvieras en la estancia al registrar. Tu responsable la revisará.",
             style = SonrisasTextStyle.Body,
             color = InkPrimary,
             modifier = Modifier.weight(1f),

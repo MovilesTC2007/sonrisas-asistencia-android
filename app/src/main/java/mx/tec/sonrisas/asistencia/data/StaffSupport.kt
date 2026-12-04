@@ -2,6 +2,7 @@ package mx.tec.sonrisas.asistencia.data
 
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.Locale
 import mx.tec.sonrisas.asistencia.data.local.CachedUser
@@ -9,6 +10,7 @@ import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.remote.RetrofitClient
 import mx.tec.sonrisas.asistencia.data.remote.StaffDto
 import mx.tec.sonrisas.asistencia.data.remote.apiCall
+import mx.tec.sonrisas.asistencia.ui.navigation.displayName
 
 // Lecturas y conversiones que comparten los repositorios de la Responsable.
 
@@ -50,7 +52,7 @@ internal suspend fun loadAssignablePositions(): List<StaffPositionOption> =
 internal suspend fun loadDetails(userId: String): StaffDetails {
     require(userId.isNotBlank()) { "No se recibió el identificador del personal." }
     val person = apiCall { api.getUser(userId) }
-    val role = person.roleId?.let { apiCall { api.getRole(it).description } } ?: "Rol no asignado"
+    val role = person.roleId?.let { apiCall { api.getRole(it).description }.roleDisplayName() } ?: "Rol no asignado"
     val position = person.positionId?.let { apiCall { api.getPosition(it).description } } ?: "Puesto no asignado"
     val daycare = apiCall { api.getDaycare(person.daycareId) }
     return StaffDetails(
@@ -59,7 +61,7 @@ internal suspend fun loadDetails(userId: String): StaffDetails {
         position = position,
         isActive = person.isActive,
         email = person.email,
-        daycareName = daycare.name,
+        daycareName = daycare.name.displayName(),
         userId = userId,
         daycareId = person.daycareId,
         roleId = person.roleId.orEmpty(),
@@ -83,6 +85,14 @@ internal suspend fun loadShifts(userId: String): List<StaffShift> =
         )
     }
 
+// Roles del backend (staff, encargado, director) con el nombre que ve el usuario.
+internal fun String.roleDisplayName(): String = when (trim().lowercase(Locale.ROOT)) {
+    "staff" -> "Personal"
+    "encargado" -> "Responsable"
+    "director" -> "Dirección"
+    else -> trim().replaceFirstChar { it.uppercase() }
+}
+
 // "Ana María López" -> ("Ana", "María López").
 internal fun splitName(fullName: String): Pair<String, String> {
     val parts = fullName.trim().split(Regex("\\s+"), limit = 2)
@@ -99,8 +109,13 @@ internal fun formatTime(value: String): String {
 // Fecha y hora de Monterrey (UTC-6 todo el año) como timestamp ISO.
 internal fun toTimestamp(date: String, time: String): String = "${LocalDate.parse(date)}T${formatTime(time)}-06:00"
 
-// "2026-12-02T13:55:00+00:00" o "08:00:00" -> "13:55" / "08:00".
-internal fun String.toClockTime(): String = substringAfter('T', this).take(5)
+// "2026-12-02T19:55:00+00:00" (UTC) -> "13:55" en Monterrey; "08:00:00" (turno) -> "08:00".
+internal fun String.toClockTime(): String {
+    if ('T' !in this) return take(5)
+    return runCatching {
+        OffsetDateTime.parse(this).atZoneSameInstant(MonterreyZone).toLocalTime().toString().take(5)
+    }.getOrElse { substringAfter('T').take(5) }
+}
 
 private fun parseTime(value: String): LocalTime {
     val parts = value.trim().split(":")

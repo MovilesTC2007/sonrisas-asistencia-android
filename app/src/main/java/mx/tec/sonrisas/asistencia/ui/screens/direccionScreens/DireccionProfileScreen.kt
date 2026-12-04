@@ -65,7 +65,6 @@ private data class DireccionProfileAction(
 fun DireccionProfileScreen(
     profile: DireccionProfile,
     modifier: Modifier = Modifier,
-    // onChangePasswordClick: () -> Unit = {},
     onPrivacyNoticeClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
 ) {
@@ -75,7 +74,6 @@ fun DireccionProfileScreen(
         ProfileInfo("Permisos", "Solo lectura"),
     )
     val actions = listOf(
-        // DireccionProfileAction(Icons.Outlined.Lock, "Cambiar contraseña", onClick = onChangePasswordClick),
         DireccionProfileAction(Icons.Outlined.Description, "Aviso de privacidad", onClick = onPrivacyNoticeClick),
     )
 

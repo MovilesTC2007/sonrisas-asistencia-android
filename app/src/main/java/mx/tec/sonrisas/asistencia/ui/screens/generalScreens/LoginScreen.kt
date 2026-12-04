@@ -2,6 +2,7 @@ package mx.tec.sonrisas.asistencia.ui.screens.generalScreens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,8 +29,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -40,9 +46,12 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTextField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTextLink
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTintedButton
+import mx.tec.sonrisas.asistencia.ui.theme.AccentRed
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurpleDeep
 import mx.tec.sonrisas.asistencia.ui.theme.InkFaint
+import mx.tec.sonrisas.asistencia.ui.theme.InkPrimary
+import mx.tec.sonrisas.asistencia.ui.theme.InkSoft
 import mx.tec.sonrisas.asistencia.ui.theme.RadiusLg
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
@@ -54,6 +63,8 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    // Segundos que faltan del bloqueo por intentos fallidos; 0 = sin bloqueo.
+    lockedSeconds: Int = 0,
     onLogin: (email: String, password: String) -> Unit = { _, _ -> },
     onForgotPassword: () -> Unit = {},
     onInviteCode: () -> Unit = {},
@@ -146,7 +157,10 @@ fun LoginScreen(
             )
         }
 
-        if (errorMessage != null) {
+        if (lockedSeconds > 0) {
+            Spacer(modifier = Modifier.height(Spacing.md))
+            LoginLockedTab(secondsLeft = lockedSeconds)
+        } else if (errorMessage != null) {
             Spacer(modifier = Modifier.height(Spacing.md))
             SonrisasNoticeBanner(icon = Icons.Outlined.ErrorOutline, message = errorMessage)
         }
@@ -154,7 +168,7 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(Spacing.lg))
         SonrisasPrimaryButton(
             text = if (isLoading) "Entrando..." else "Entrar",
-            enabled = !isLoading,
+            enabled = !isLoading && lockedSeconds == 0,
             onClick = { onLogin(email, password) },
         )
         Spacer(modifier = Modifier.height(Spacing.sm))
@@ -169,10 +183,51 @@ fun LoginScreen(
     }
 }
 
+// Aviso de bloqueo dentro del Login; liveRegion hace que el lector de pantalla lo anuncie.
+@Composable
+private fun LoginLockedTab(secondsLeft: Int, modifier: Modifier = Modifier) {
+    val countdown = "%d:%02d".format(secondsLeft / SECONDS_PER_MINUTE, secondsLeft % SECONDS_PER_MINUTE)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RadiusLg)
+            .background(AccentRed.copy(alpha = 0.12f))
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .padding(Spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Lock,
+            contentDescription = null,
+            tint = AccentRed,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(modifier = Modifier.width(Spacing.md))
+        Column {
+            Text(text = "Demasiados intentos", style = SonrisasTextStyle.Button, color = InkPrimary)
+            Text(
+                text = "Por seguridad, espera $countdown para volver a intentar.",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+            )
+        }
+    }
+}
+
+private const val SECONDS_PER_MINUTE = 60
+
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun LoginScreenPreview() {
     SonrisasAsistenciasTheme {
         LoginScreen()
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun LoginScreenLockedPreview() {
+    SonrisasAsistenciasTheme {
+        LoginScreen(lockedSeconds = 42)
     }
 }

@@ -20,6 +20,7 @@ import mx.tec.sonrisas.asistencia.data.StaffEditRepository
 import mx.tec.sonrisas.asistencia.data.StaffEdits
 import mx.tec.sonrisas.asistencia.data.StaffRepository
 import mx.tec.sonrisas.asistencia.data.StaffTransferOptions
+import mx.tec.sonrisas.asistencia.data.toClockTime
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasDatePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.WeekDay
@@ -274,7 +275,7 @@ internal fun TransferStaffDestination(staffId: String, onBack: () -> Unit) {
 }
 
 @Composable
-internal fun DeactivateStaffDestination(staffId: String, onBack: () -> Unit) {
+internal fun DeactivateStaffDestination(staffId: String, onBack: () -> Unit, onDeactivated: () -> Unit) {
     val scope = rememberCoroutineScope()
     val showSaved = rememberSonrisasToast("Personal dado de baja")
     var profile by remember(staffId) { mutableStateOf<mx.tec.sonrisas.asistencia.data.StaffDetails?>(null) }
@@ -313,7 +314,7 @@ internal fun DeactivateStaffDestination(staffId: String, onBack: () -> Unit) {
                     StaffRepository.deactivateStaff(staffId, reason, lastDay)
                         .onSuccess {
                             showSaved()
-                            onBack()
+                            onDeactivated()
                         }
                         .onFailure { errorMessage = it.message ?: "No se pudo dar de baja al personal." }
                     isSaving = false
@@ -434,7 +435,7 @@ private fun String.toDisplayDate(): String =
     LocalDate.parse(this).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-MX")))
 
 private fun String?.toUiTime(fallback: String): String =
-    this?.substringAfter('T', this)?.take(5)?.takeIf { ':' in it } ?: fallback
+    this?.toClockTime()?.takeIf { ':' in it } ?: fallback
 
 private fun Int.toWeekDay(): WeekDay? = when (this) {
     0 -> WeekDay.Sunday

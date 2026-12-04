@@ -1,5 +1,7 @@
 package mx.tec.sonrisas.asistencia.data
 
+import java.time.Duration
+import java.time.LocalTime
 import java.util.UUID
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.AttendanceUpdateDto
@@ -72,8 +74,9 @@ object StaffAttendanceRepository {
     }
 
     // Entrada de hoy de otra persona (registro masivo). Turno, fecha y hora los pone el servidor
-    // (RF-03). Un 409 significa que ya tenia entrada hoy y no se trata como error.
-    suspend fun registerAttendance(userId: String): Result<Unit> = apiAction {
+    // (RF-03). La Responsable confirma que la persona esta presente: "Attended" dentro de la
+    // tolerancia y "Late" despues, nunca Falta. Un 409 = ya tenia entrada hoy, no es error.
+    suspend fun registerAttendance(userId: String, entryHour: String?, lowDelay: Int): Result<Unit> = apiAction {
         val response = apiCall {
             api.createAttendance(
                 AttendanceRequestDto(
@@ -81,7 +84,7 @@ object StaffAttendanceRepository {
                     shiftId = null,
                     attendanceDate = null,
                     checkIn = null,
-                    status = null,
+                    status = arrivalStatus(entryHour, lowDelay),
                     notes = null,
                     uuid = UUID.randomUUID().toString(),
                 ),
@@ -90,6 +93,12 @@ object StaffAttendanceRepository {
         check(response.isSuccessful || response.code() == HTTP_CONFLICT) {
             response.errorDetail() ?: "Error del servidor (${response.code()})"
         }
+    }
+
+    private fun arrivalStatus(entryHour: String?, lowDelay: Int): String {
+        val entry = entryHour?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: return "Attended"
+        val minutesLate = Duration.between(entry, LocalTime.now(MonterreyZone)).toMinutes()
+        return if (minutesLate < lowDelay) "Attended" else "Late"
     }
 
     // type: absence | delay | incident. Falta y retardo cambian la asistencia de hoy.

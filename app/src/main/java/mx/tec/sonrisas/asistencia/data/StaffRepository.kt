@@ -9,6 +9,7 @@ import mx.tec.sonrisas.asistencia.data.remote.TransferRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.apiAction
 import mx.tec.sonrisas.asistencia.data.remote.apiCall
 import mx.tec.sonrisas.asistencia.data.remote.apiRequest
+import mx.tec.sonrisas.asistencia.ui.navigation.displayName
 
 // Personal de la estancia de la Responsable: directorio, invitaciones, traslados y bajas.
 object StaffRepository {
@@ -71,7 +72,7 @@ object StaffRepository {
         val profile = loadDetails(userId)
         val daycares = apiCall { api.getDaycareOptions() }
             .filterNot { it.daycareId == profile.daycareId }
-            .map { StaffDaycareOption(it.daycareId, it.name) }
+            .map { StaffDaycareOption(it.daycareId, it.name.displayName()) }
             .sortedWith(compareBy<StaffDaycareOption> { it.name.lowercase(Locale.ROOT) }.thenBy { it.id })
         require(daycares.isNotEmpty()) { "No hay otras estancias disponibles para el traslado." }
         StaffTransferOptions(profile, numberRepeatedNames(daycares))

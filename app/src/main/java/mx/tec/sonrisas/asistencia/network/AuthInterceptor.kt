@@ -6,10 +6,8 @@ import okhttp3.Response
 
 private const val HTTP_UNAUTHORIZED = 401
 
-// Adjunta el access_token a cada request. Si el backend responde 401 (token
-// vencido o revocado por logout), marca la sesion como expirada: TokenStore lo expone como StateFlow
-// y SonrisasApp lo observa para regresar a login, sin que el interceptor
-// tenga que conocer la navegacion.
+// Adjunta el access_token a cada request. Un 401 con token (vencido o revocado) marca la sesion
+// como expirada y SonrisasApp regresa a login. Sin token (contraseña incorrecta) es un error normal.
 class AuthInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = TokenStore.getAccessToken()
@@ -20,7 +18,7 @@ class AuthInterceptor : Interceptor {
         }
 
         val response = chain.proceed(request)
-        if (response.code == HTTP_UNAUTHORIZED) {
+        if (response.code == HTTP_UNAUTHORIZED && token != null) {
             TokenStore.expire()
         }
         return response

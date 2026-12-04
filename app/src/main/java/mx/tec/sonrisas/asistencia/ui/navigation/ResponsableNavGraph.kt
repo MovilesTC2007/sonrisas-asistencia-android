@@ -1,6 +1,7 @@
 package mx.tec.sonrisas.asistencia.ui.navigation
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,12 +21,15 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.DaycareRepository
+import mx.tec.sonrisas.asistencia.data.IncidenceCandidateRecord
 import mx.tec.sonrisas.asistencia.data.ManagerHomeRepository
 import mx.tec.sonrisas.asistencia.data.ManagerRequestRecord
 import mx.tec.sonrisas.asistencia.data.ManagerRequestRepository
 import mx.tec.sonrisas.asistencia.data.StaffAttendanceRepository
 import mx.tec.sonrisas.asistencia.data.model.WeekShift
 import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
+import mx.tec.sonrisas.asistencia.ui.components.DelayThresholds
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.AccountDetail
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.UserProfileScreen
@@ -219,21 +223,24 @@ private fun RequestReviewDestination(
 }
 
 // Registrar entrada de varias personas a la vez: candidatos = personal con turno hoy
-// (mismo origen que Incidencia), filtrados a quienes aun no tienen registro de entrada.
+// (mismo origen que Incidencia) que aun no tiene entrada ni falta marcada.
 @Composable
 internal fun RegisterStaffDestination(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val showSaved = rememberSonrisasToast("Entradas registradas")
     val showError = rememberSonrisasToast("No se pudieron registrar algunas entradas")
-    var staff by remember { mutableStateOf<List<StaffMember>>(emptyList()) }
+    var candidates by remember { mutableStateOf<List<IncidenceCandidateRecord>>(emptyList()) }
+    var lowDelay by remember { mutableIntStateOf(DelayThresholds.Default.lowDelay) }
     var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        DaycareRepository.currentUserDaycare().onSuccess { lowDelay = it.lowDelay }
         ManagerHomeRepository.getIncidenceCandidates().onSuccess { records ->
-            staff = records
-                .filter { it.arrivalTime == null }
-                .map { StaffMember(id = it.userId, name = it.name, role = "", room = it.detail) }
+            candidates = records.filter { it.arrivalTime == null && !it.status.equals("Absent", ignoreCase = true) }
         }
+    }
+    val staff = candidates.map {
+        StaffMember(id = it.userId, name = it.name, role = "Entrada ${it.assignedTime}", room = it.detail)
     }
 
     RegisterStaffScreen(
@@ -244,7 +251,10 @@ internal fun RegisterStaffDestination(onBack: () -> Unit) {
             if (!isSaving) {
                 isSaving = true
                 scope.launch {
-                    val failed = selectedIds.count { id -> StaffAttendanceRepository.registerAttendance(id).isFailure }
+                    val failed = candidates.filter { it.userId in selectedIds }.count { person ->
+                        StaffAttendanceRepository.registerAttendance(person.userId, person.assignedTime, lowDelay)
+                            .isFailure
+                    }
                     isSaving = false
                     if (failed == 0) showSaved() else showError()
                     onBack()
@@ -312,15 +322,17 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
             },
         ),
     ) { entry ->
+        // Ya se guardó: regresa a la lista de personal, no al formulario.
+        val backToStaff = {
+            entry.ifResumed { navController.popBackStack(SonrisasTab.Personal.route, inclusive = false) }
+        }
+        BackHandler(onBack = backToStaff)
         InviteCodeScreen(
             recipientName = entry.arguments?.getString(ManagementRoutes.INVITE_NAME_ARG).orEmpty(),
             recipientDetail = entry.arguments?.getString(ManagementRoutes.INVITE_DETAIL_ARG).orEmpty(),
             code = entry.arguments?.getString(ManagementRoutes.INVITE_CODE_ARG).orEmpty(),
             validity = "Un solo uso · vence en 3 días",
-            // Ya se guardó: regresa a la lista de personal, no al formulario.
-            onBack = {
-                entry.ifResumed { navController.popBackStack(SonrisasTab.Personal.route, inclusive = false) }
-            },
+            onBack = backToStaff,
         )
     }
     pushComposable(
@@ -330,6 +342,10 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
         DeactivateStaffDestination(
             staffId = entry.arguments?.getString(ManagementRoutes.STAFF_ACTION_ID_ARG).orEmpty(),
             onBack = back,
+            // El detalle de alguien dado de baja ya no carga.
+            onDeactivated = {
+                entry.ifResumed { navController.popBackStack(SonrisasTab.Personal.route, inclusive = false) }
+            },
         )
     }
     pushComposable(

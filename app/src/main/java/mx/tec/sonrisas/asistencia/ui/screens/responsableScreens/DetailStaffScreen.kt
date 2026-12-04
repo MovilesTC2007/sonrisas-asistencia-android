@@ -40,8 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import mx.tec.sonrisas.asistencia.data.DaycareWorkedDays
 import mx.tec.sonrisas.asistencia.data.StaffDetails
 import mx.tec.sonrisas.asistencia.data.StaffRepository
+import mx.tec.sonrisas.asistencia.data.WorkedDaysRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasAvatar
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
@@ -86,6 +88,7 @@ fun DetailStaffScreen(
         mutableStateOf(if (staffId.isBlank()) "Falta el identificador del personal." else null)
     }
     var retryKey by rememberSaveable(staffId) { mutableIntStateOf(0) }
+    var workedDays by remember(staffId) { mutableStateOf<List<DaycareWorkedDays>?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner, staffId) {
@@ -109,10 +112,13 @@ fun DetailStaffScreen(
             .onSuccess { profile = it }
             .onFailure { errorMessage = it.message ?: "No se pudo cargar el detalle del personal." }
         isLoading = false
+        // Si falla, el detalle se muestra igual.
+        WorkedDaysRepository.byDaycare(staffId).onSuccess { workedDays = it }
     }
 
     DetailStaffContent(
         profile = profile,
+        workedDays = workedDays,
         isLoading = isLoading,
         errorMessage = errorMessage,
         showRetry = staffId.isNotBlank(),
@@ -129,6 +135,7 @@ fun DetailStaffScreen(
 @Composable
 private fun DetailStaffContent(
     profile: StaffDetails?,
+    workedDays: List<DaycareWorkedDays>?,
     isLoading: Boolean,
     errorMessage: String?,
     showRetry: Boolean,
@@ -197,6 +204,31 @@ private fun DetailStaffContent(
                             DetailField("Estado", if (profile.isActive) "Activo" else "Inactivo"),
                         ),
                     )
+
+                    if (!workedDays.isNullOrEmpty()) {
+                        Spacer(Modifier.height(Spacing.xxl))
+                        Text(
+                            text = "Días trabajados por estancia",
+                            style = SonrisasTextStyle.Title,
+                            color = InkPrimary,
+                            modifier = Modifier
+                                .padding(horizontal = Spacing.xs)
+                                .semantics { heading() },
+                        )
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text(
+                            text = "Últimos 12 meses, días con entrada registrada.",
+                            style = SonrisasTextStyle.Caption,
+                            color = InkSoft,
+                            modifier = Modifier.padding(horizontal = Spacing.xs),
+                        )
+                        Spacer(Modifier.height(Spacing.sm))
+                        DetailFieldsCard(
+                            fields = workedDays.map {
+                                DetailField(it.daycareName, if (it.days == 1) "1 día" else "${it.days} días")
+                            },
+                        )
+                    }
 
                     Spacer(Modifier.height(Spacing.xxl))
                     SonrisasPrimaryButton(
@@ -306,6 +338,7 @@ private fun DetailStaffScreenPreview() {
     SonrisasAsistenciasTheme {
         DetailStaffContent(
             profile = PreviewProfile,
+            workedDays = listOf(DaycareWorkedDays("Arcoíris", 112), DaycareWorkedDays("Girasoles", 40)),
             isLoading = false,
             errorMessage = null,
             showRetry = false,

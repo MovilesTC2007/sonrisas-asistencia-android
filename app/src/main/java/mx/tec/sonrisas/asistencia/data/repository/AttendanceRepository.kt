@@ -9,6 +9,7 @@ import java.time.ZonedDateTime
 import mx.tec.sonrisas.asistencia.data.local.AttendanceDao
 import mx.tec.sonrisas.asistencia.data.local.AttendanceLocal
 import mx.tec.sonrisas.asistencia.data.local.CheckOutEntity
+import mx.tec.sonrisas.asistencia.data.local.OfflineCache
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.local.toEntity
 import mx.tec.sonrisas.asistencia.data.local.toModel
@@ -126,11 +127,14 @@ class AttendanceRepository(
     suspend fun myWeekShifts(): Result<List<WeekShift>> {
         val user = UserPreferencesRepository.currentUser()
             ?: return Result.failure(IllegalStateException(NO_SESSION))
-        return apiRequest {
-            api.getUserShifts(user.userId).map {
-                WeekShift(it.workday, LocalTime.parse(it.entryHour), LocalTime.parse(it.exitHour), it.areaName)
+        // Sin conexion se usa la ultima copia guardada.
+        return apiRequest { api.getUserShifts(user.userId).also { OfflineCache.save(OfflineCache.Entry.Shifts, it) } }
+            .recoverCatching { error -> OfflineCache.shifts() ?: throw error }
+            .map { shifts ->
+                shifts.map {
+                    WeekShift(it.workday, LocalTime.parse(it.entryHour), LocalTime.parse(it.exitHour), it.areaName)
+                }
             }
-        }
     }
 
     // Puesto del usuario con sesion (ej. "Maestra"); null si no tiene o no se pudo leer.
@@ -143,9 +147,17 @@ class AttendanceRepository(
     suspend fun myAttendance(from: LocalDate, to: LocalDate): Result<List<AttendanceDetail>> {
         val user = UserPreferencesRepository.currentUser()
             ?: return Result.failure(IllegalStateException(NO_SESSION))
+        // Sin conexion se usa la ultima copia: el Inicio sabe si ya hubo entrada hoy.
         return apiRequest {
-            api.getUserAttendanceDetails(user.userId, from.toString(), to.toString()).map { it.toModel() }
+            api.getUserAttendanceDetails(user.userId, from.toString(), to.toString())
+                .also { OfflineCache.save(OfflineCache.Entry.Attendance, it) }
         }
+            .recoverCatching { error ->
+                OfflineCache.attendance()
+                    ?.filter { LocalDate.parse(it.attendanceDate) in from..to }
+                    ?: throw error
+            }
+            .map { records -> records.map { it.toModel() } }
     }
 
     // Registros de la estancia del usuario con sesion en un dia (solo responsable/direccion).

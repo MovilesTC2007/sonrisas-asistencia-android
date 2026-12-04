@@ -172,9 +172,8 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                     onRegisterMultipleClick = {
                         entry.ifResumed { navController.navigate(SonrisasRoutes.REGISTER_STAFF) }
                     },
-                    onMovePersonClick = {
-                        entry.ifResumed { navController.navigate(ManagementRoutes.ASSIGN_SHIFT) }
-                    },
+                    // Para mover a alguien primero hay que elegir a la persona en Personal.
+                    onMovePersonClick = { entry.ifResumed { navController.navigateToTab(SonrisasTab.Personal) } },
                     onViewTodayListClick = {
                         entry.ifResumed { navController.navigate(ManagementRoutes.TODAY_LIST) }
                     },

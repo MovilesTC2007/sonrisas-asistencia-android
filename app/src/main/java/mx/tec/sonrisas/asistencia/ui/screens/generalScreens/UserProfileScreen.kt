@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,16 +60,10 @@ fun UserProfileScreen(
     details: List<AccountDetail>,
     locationUsageText: String,
     modifier: Modifier = Modifier,
-    onChangePasswordClick: () -> Unit = {},
     onPrivacyNoticeClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
 ) {
     val actions = listOf(
-        ProfileAction(
-            icon = Icons.Outlined.Lock,
-            label = "Cambiar contraseña",
-            onClick = onChangePasswordClick,
-        ),
         ProfileAction(
             icon = Icons.Outlined.LocationOn,
             label = "Ubicación",

@@ -182,6 +182,15 @@ data class PersonnelHistoryRequestDto(
     val notes: String?,
 )
 
+// GET /users/{id}/history -> ids; GET /personnel-history/{id} -> el movimiento.
+data class PersonnelHistoryIdDto(@SerializedName("personnel_history_id") val historyId: String)
+
+data class PersonnelHistoryDto(
+    val action: String,
+    @SerializedName("action_date") val actionDate: String,
+    val notes: String?,
+)
+
 data class InvitationRequestDto(
     @SerializedName("daycare_id") val daycareId: String,
     @SerializedName("role_id") val roleId: String,

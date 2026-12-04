@@ -8,6 +8,10 @@ import android.content.SharedPreferences
 object DeviceFlags {
     private const val PREFS_NAME = "device_prefs"
     private const val KEY_HAS_SIGNED_IN = "has_signed_in"
+    private const val KEY_FAILED_LOGINS = "failed_logins"
+    private const val KEY_LOGIN_LOCKED_UNTIL = "login_locked_until"
+    private const val MAX_FAILED_LOGINS = 5
+    private const val LOGIN_LOCK_MILLIS = 60_000L
 
     private lateinit var prefs: SharedPreferences
 
@@ -20,5 +24,26 @@ object DeviceFlags {
 
     fun markSignedIn() {
         prefs.edit().putBoolean(KEY_HAS_SIGNED_IN, true).apply()
+    }
+
+    // Bloqueo de 1 minuto tras 5 intentos fallidos (el servidor permite 5 por minuto).
+    fun loginLockedUntil(): Long = prefs.getLong(KEY_LOGIN_LOCKED_UNTIL, 0L)
+
+    fun loginAttemptsLeft(): Int = MAX_FAILED_LOGINS - prefs.getInt(KEY_FAILED_LOGINS, 0)
+
+    // Regresa hasta cuando queda bloqueado, o 0 si aun quedan intentos.
+    fun registerFailedLogin(serverLimited: Boolean): Long {
+        val failures = prefs.getInt(KEY_FAILED_LOGINS, 0) + 1
+        if (failures < MAX_FAILED_LOGINS && !serverLimited) {
+            prefs.edit().putInt(KEY_FAILED_LOGINS, failures).apply()
+            return 0L
+        }
+        val until = System.currentTimeMillis() + LOGIN_LOCK_MILLIS
+        prefs.edit().putInt(KEY_FAILED_LOGINS, 0).putLong(KEY_LOGIN_LOCKED_UNTIL, until).apply()
+        return until
+    }
+
+    fun resetFailedLogins() {
+        prefs.edit().remove(KEY_FAILED_LOGINS).remove(KEY_LOGIN_LOCKED_UNTIL).apply()
     }
 }

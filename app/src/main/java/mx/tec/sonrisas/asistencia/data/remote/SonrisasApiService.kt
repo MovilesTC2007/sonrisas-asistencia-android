@@ -160,6 +160,12 @@ interface SonrisasApiService {
         @Query("to") to: String,
     ): List<AttendanceDetailDto>
 
+    @GET("users/{userId}/history")
+    suspend fun getUserHistory(@Path("userId") userId: String): List<PersonnelHistoryIdDto>
+
+    @GET("personnel-history/{historyId}")
+    suspend fun getPersonnelHistory(@Path("historyId") historyId: String): PersonnelHistoryDto
+
     @GET("daycares/{daycareId}/attendance/details")
     suspend fun getDaycareAttendanceDetails(
         @Path("daycareId") daycareId: String,

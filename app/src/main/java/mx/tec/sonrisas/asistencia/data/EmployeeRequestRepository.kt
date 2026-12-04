@@ -15,6 +15,7 @@ import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestType
 
 // Historial y envío de solicitudes del empleado sobre sí mismo (pantalla "Solicitudes").
 object EmployeeRequestRepository {
+    private const val REPLY_PREFIX = "Respuesta responsable:"
     private val api get() = RetrofitClient.api
 
     suspend fun myRequests(): Result<List<RequestHistoryItem>> = apiRequest {
@@ -54,6 +55,10 @@ object EmployeeRequestRepository {
             "rejected" -> RequestStatus.Rejected
             else -> RequestStatus.Pending
         }
-        return RequestHistoryItem("$label · $dateLabel", requestStatus)
+        return RequestHistoryItem("$label · $dateLabel", requestStatus, reply = notes?.responsableReply())
     }
+
+    // La respuesta va en las notas de la solicitud (ver RequestReviewDestination).
+    private fun String.responsableReply(): String? =
+        substringAfter(REPLY_PREFIX, "").trim().ifBlank { null }
 }

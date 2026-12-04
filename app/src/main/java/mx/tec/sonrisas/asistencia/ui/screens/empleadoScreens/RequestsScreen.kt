@@ -79,9 +79,11 @@ enum class RequestStatus(
     Rejected("Rechazada", Icons.Outlined.Cancel, AccentRed),
 }
 
+// reply: respuesta de la Responsable (RF-21).
 data class RequestHistoryItem(
     val title: String,
     val status: RequestStatus,
+    val reply: String? = null,
 )
 
 // cambie el nombre del archivo luego si se confunden las funciones
@@ -285,14 +287,23 @@ private fun HistoryRow(
             .padding(horizontal = Spacing.lg, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = item.title,
-            style = SonrisasTextStyle.Body,
-            color = InkPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = SonrisasTextStyle.Body,
+                color = InkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            item.reply?.let { reply ->
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = "Responsable: $reply",
+                    style = SonrisasTextStyle.Body,
+                    color = InkSoft,
+                )
+            }
+        }
         Spacer(Modifier.width(Spacing.sm))
         Icon(
             imageVector = item.status.icon,
@@ -305,7 +316,7 @@ private fun HistoryRow(
 
 private val sampleHistory = listOf(
     RequestHistoryItem("Permiso · 12 oct", RequestStatus.Pending),
-    RequestHistoryItem("Cambio de turno · 25 sep", RequestStatus.Approved),
+    RequestHistoryItem("Cambio de turno · 25 sep", RequestStatus.Approved, reply = "Listo, cubre Laura."),
     RequestHistoryItem("Falta · 10 ago", RequestStatus.Rejected),
 )
 
