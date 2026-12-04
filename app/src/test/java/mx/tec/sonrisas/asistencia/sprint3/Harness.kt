@@ -1,3 +1,11 @@
+@file:Suppress(
+    "LongParameterList",
+    "CyclomaticComplexMethod",
+    "ClassOrdering",
+    "UnnecessaryParentheses",
+    "UseDataClass",
+)
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import com.google.gson.Gson
@@ -67,7 +75,12 @@ object Http {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(false)
-        .dispatcher(Dispatcher().apply { maxRequests = 1000; maxRequestsPerHost = 1000 })
+        .dispatcher(
+            Dispatcher().apply {
+                maxRequests = 1000
+                maxRequestsPerHost = 1000
+            },
+        )
         .connectionPool(ConnectionPool(600, 5, TimeUnit.MINUTES))
         .build()
 
@@ -83,7 +96,13 @@ object Http {
             .also { b -> query.forEach { (k, v) -> b.addQueryParameter(k, v) } }
             .build()
         for (attempt in 0 until 4) {
-            val rb = if (method == "GET") null else (if (body == null) "" else gson.toJson(body)).toRequestBody(JSON_TYPE)
+            val rb = if (method ==
+                "GET"
+            ) {
+                null
+            } else {
+                (if (body == null) "" else gson.toJson(body)).toRequestBody(JSON_TYPE)
+            }
             val req = Request.Builder().url(url).method(method, rb)
                 .apply { token?.let { header("Authorization", "Bearer $it") } }
                 .build()
@@ -145,7 +164,10 @@ object Fx {
     @Synchronized
     fun user(tag: String, shift: Boolean = false): Sess = cache.getOrPut(tag) {
         val body = mutableMapOf<String, Any>(
-            "daycare_id" to day, "role_id" to staffRole, "name" to "Test", "lastname" to "$tag$RUN",
+            "daycare_id" to day,
+            "role_id" to staffRole,
+            "name" to "Test",
+            "lastname" to "$tag$RUN",
         )
         jorge.position?.let { body["position_id"] = it }
         var code: String? = null
@@ -158,7 +180,8 @@ object Fx {
         checkNotNull(code) { "No se pudo generar invitacion para $tag" }
         val email = "test.$tag.$RUN@sonrisascristal.com"
         val red = Http.call(
-            "POST", "/invitations/redeem",
+            "POST",
+            "/invitations/redeem",
             body = mapOf("code" to code, "email" to email, "password" to PW, "privacy_accepted" to true),
         )
         check(red.code == 200 || red.code == 201) { "redeem fallo: ${red.code} ${red.text.take(200)}" }
@@ -168,10 +191,17 @@ object Fx {
             val aid = areas.first().let { it.s("area_id") ?: it.s("id") }
             for (wd in 0..6) {
                 val rs = Http.call(
-                    "POST", "/shifts", diego.token,
+                    "POST",
+                    "/shifts",
+                    diego.token,
                     mapOf(
-                        "user_id" to s.id, "area_id" to aid, "entry_hour" to "00:00:00",
-                        "exit_hour" to "23:59:00", "workday" to wd, "valid_from" to "2026-11-01", "is_active" to true,
+                        "user_id" to s.id,
+                        "area_id" to aid,
+                        "entry_hour" to "00:00:00",
+                        "exit_hour" to "23:59:00",
+                        "workday" to wd,
+                        "valid_from" to "2026-11-01",
+                        "is_active" to true,
                     ),
                 )
                 if (rs.code >= 300) {
@@ -190,7 +220,11 @@ class Cp(private val id: String) {
 
     fun chk(label: String, ok: Boolean?, extra: String = "") {
         rows += ok to (label + if (extra.isNotEmpty()) " -> $extra" else "")
-        val tag = when (ok) { true -> "OK"; false -> "FAIL"; null -> "REVISAR" }
+        val tag = when (ok) {
+            true -> "OK"
+            false -> "FAIL"
+            null -> "REVISAR"
+        }
         println("  [$tag] $id $label $extra")
     }
 
@@ -209,7 +243,10 @@ class Cp(private val id: String) {
         println("==> $id: $res")
         val f = File("build/sprint3/results.jsonl")
         f.parentFile?.mkdirs()
-        f.appendText(gson.toJson(mapOf("cp" to id, "resultado" to res, "observado" to rows.joinToString(" | ") { it.second })) + "\n")
+        f.appendText(
+            gson.toJson(mapOf("cp" to id, "resultado" to res, "observado" to rows.joinToString(" | ") { it.second })) +
+                "\n",
+        )
         val bad = rows.filter { it.first == false }
         if (bad.isNotEmpty()) throw AssertionError("$id falló:\n" + bad.joinToString("\n") { " - " + it.second })
     }

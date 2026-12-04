@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming", "UnnecessaryParentheses")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import java.util.UUID
@@ -53,7 +55,15 @@ class CP31Test {
         val ok = codes.filterKeys { it in 200..299 }.values.sumOf { it.get() }
         val failRate = if (total == 0) 1.0 else (total - ok).toDouble() / total
         val sorted = lat.sorted()
-        val p95 = if (sorted.isEmpty()) Long.MAX_VALUE else sorted[(sorted.size * 0.95).toInt().coerceAtMost(sorted.size - 1)]
+        val p95 = if (sorted.isEmpty()) {
+            Long.MAX_VALUE
+        } else {
+            sorted[
+                (sorted.size * 0.95).toInt().coerceAtMost(
+                    sorted.size - 1,
+                ),
+            ]
+        }
         chk("$users usuarios concurrentes: $total peticiones", total > 0, "codigos=$codes por ruta=$byRoute")
         chk("tasa de error < 1%", failRate < 0.01, "%.2f%% fallidas; por ruta=$byRoute".format(failRate * 100))
         chk("p95 de latencia < 2000 ms", p95 < 2000, "p95=$p95 ms")
@@ -69,7 +79,14 @@ class CP31Test {
         repeat(n) {
             ex.execute {
                 gate.await()
-                results += Http.call("POST", "/attendance", s.token, mapOf("user_id" to s.id, "uuid" to uuid), retry429 = false).code
+                results +=
+                    Http.call(
+                        "POST",
+                        "/attendance",
+                        s.token,
+                        mapOf("user_id" to s.id, "uuid" to uuid),
+                        retry429 = false,
+                    ).code
             }
         }
         gate.countDown()
@@ -77,7 +94,15 @@ class CP31Test {
         ex.awaitTermination(60, TimeUnit.SECONDS)
         chk("misma entrada enviada ${n}x a la vez: un solo 201", results.count { it == 201 } == 1, "$results")
         chk("sin errores 5xx ni conexiones caidas", results.none { it >= 500 || it == 0 })
-        val rows = Http.call("GET", "/users/${s.id}/attendance/details", Fx.diego.token, query = mapOf("from" to TODAY, "to" to TODAY)).items().size
+        val rows = Http.call(
+            "GET",
+            "/users/${s.id}/attendance/details",
+            Fx.diego.token,
+            query = mapOf(
+                "from" to TODAY,
+                "to" to TODAY,
+            ),
+        ).items().size
         chk("un solo registro en BD, sin duplicados", rows == 1, "$rows")
     }
 }

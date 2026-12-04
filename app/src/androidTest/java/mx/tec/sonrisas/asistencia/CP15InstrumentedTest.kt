@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia
 
 import android.content.pm.PackageManager
@@ -23,7 +25,9 @@ class CP15InstrumentedTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private fun waitForText(text: String, timeoutMs: Long = 8_000): Boolean = try {
-        rule.waitUntil(timeoutMs) { rule.onAllNodesWithText(text, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(timeoutMs) {
+            rule.onAllNodesWithText(text, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
+        }
         true
     } catch (ignored: androidx.compose.ui.test.ComposeTimeoutException) {
         false
@@ -46,10 +50,19 @@ class CP15InstrumentedTest {
     @Test
     fun CP15_privacyNoticeReachableFromCreateAccount() {
         rule.waitForIdle()
-        assertTrue("No encontre '$CREATE_ACCOUNT_TEXT' en la pantalla inicial; ajusta la constante", waitForText(CREATE_ACCOUNT_TEXT))
+        assertTrue(
+            "No encontre '$CREATE_ACCOUNT_TEXT' en la pantalla inicial; ajusta la constante",
+            waitForText(CREATE_ACCOUNT_TEXT),
+        )
         rule.onAllNodesWithText(CREATE_ACCOUNT_TEXT, substring = true, ignoreCase = true)[0].performClick()
-        assertTrue("Crear cuenta no muestra 'Acepto el aviso de privacidad'", waitForText("Acepto el aviso de privacidad"))
-        assertTrue("Crear cuenta no muestra el enlace 'Leer aviso de privacidad'", waitForText("Leer aviso de privacidad"))
+        assertTrue(
+            "Crear cuenta no muestra 'Acepto el aviso de privacidad'",
+            waitForText("Acepto el aviso de privacidad"),
+        )
+        assertTrue(
+            "Crear cuenta no muestra el enlace 'Leer aviso de privacidad'",
+            waitForText("Leer aviso de privacidad"),
+        )
         rule.onAllNodesWithText("Leer aviso de privacidad", substring = true, ignoreCase = true)[0].performClick()
         assertTrue("El aviso de privacidad no abre su pantalla", waitForText("Leí y acepto el aviso de privacidad"))
     }

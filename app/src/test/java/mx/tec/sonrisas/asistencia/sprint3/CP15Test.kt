@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import org.junit.Test
@@ -11,12 +13,25 @@ class CP15Test {
         val email = "privacidad.$RUN@sonrisascristal.com"
         expect(
             "alta con privacy_accepted=false",
-            Http.call("POST", "/invitations/redeem", body = mapOf("code" to "ABC123", "email" to email, "password" to PW, "privacy_accepted" to false)),
+            Http.call(
+                "POST",
+                "/invitations/redeem",
+                body = mapOf(
+                    "code" to "ABC123",
+                    "email" to email,
+                    "password" to PW,
+                    "privacy_accepted" to false,
+                ),
+            ),
             422,
         )
         expect(
             "alta sin enviar privacy_accepted",
-            Http.call("POST", "/invitations/redeem", body = mapOf("code" to "ABC123", "email" to email, "password" to PW)),
+            Http.call(
+                "POST",
+                "/invitations/redeem",
+                body = mapOf("code" to "ABC123", "email" to email, "password" to PW),
+            ),
             422,
         )
     }

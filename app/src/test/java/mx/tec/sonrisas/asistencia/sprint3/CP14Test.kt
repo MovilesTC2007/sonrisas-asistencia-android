@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming", "CyclomaticComplexMethod")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import java.io.File
@@ -16,7 +18,12 @@ class CP14Test {
             chk("openapi.json", false, "no disponible")
             return@cp
         }
-        val params = spec["paths"].asJsonObject["/reports/export"].asJsonObject["get"].asJsonObject["parameters"].asJsonArray.map { it.asJsonObject }
+        val params = spec["paths"]
+            .asJsonObject["/reports/export"]
+            .asJsonObject["get"]
+            .asJsonObject["parameters"]
+            .asJsonArray
+            .map { it.asJsonObject }
 
         fun enumOf(name: String, default: List<String>): List<String> {
             val schema = params.firstOrNull { it.s("name") == name }?.get("schema")?.asJsonObject ?: return default
@@ -31,15 +38,31 @@ class CP14Test {
         val base = mapOf("from" to "2026-11-01", "to" to "2026-11-30", "daycare_id" to Fx.day)
 
         fun isXlsx(b: ByteArray) = runCatching {
-            ZipInputStream(b.inputStream()).use { z -> generateSequence { z.nextEntry }.any { it.name == "xl/workbook.xml" } }
+            ZipInputStream(b.inputStream()).use { z ->
+                generateSequence { z.nextEntry }.any {
+                    it.name ==
+                        "xl/workbook.xml"
+                }
+            }
         }.getOrDefault(false)
 
-        for (t in types) for (f in fmts) {
-            val r = Http.call("GET", "/reports/export", Fx.laura.token, query = base + mapOf("type" to t, "format" to f))
-            val valid = if (f == "pdf") String(r.bytes.take(4).toByteArray()) == "%PDF" else isXlsx(r.bytes)
-            if (r.code == 200) File(outDir, "cp14_$t.$f").writeBytes(r.bytes)
-            val disp = r.headers?.get("Content-Disposition").orEmpty()
-            chk("export $t/$f", r.code == 200 && valid && r.bytes.isNotEmpty() && disp.contains("filename"), "HTTP ${r.code}, ${r.bytes.size} bytes, ${r.contentType}")
+        for (t in types) {
+            for (f in fmts) {
+                val r = Http.call(
+                    "GET",
+                    "/reports/export",
+                    Fx.laura.token,
+                    query = base + mapOf("type" to t, "format" to f),
+                )
+                val valid = if (f == "pdf") String(r.bytes.take(4).toByteArray()) == "%PDF" else isXlsx(r.bytes)
+                if (r.code == 200) File(outDir, "cp14_$t.$f").writeBytes(r.bytes)
+                val disp = r.headers?.get("Content-Disposition").orEmpty()
+                chk(
+                    "export $t/$f",
+                    r.code == 200 && valid && r.bytes.isNotEmpty() && disp.contains("filename"),
+                    "HTTP ${r.code}, ${r.bytes.size} bytes, ${r.contentType}",
+                )
+            }
         }
         val t0 = types.first()
         val f0 = fmts.first()
@@ -49,9 +72,30 @@ class CP14Test {
             "fecha invalida" to mapOf("from" to "abc", "to" to "xyz"),
         )
         for ((k, v) in bad) {
-            expect("rango invalido: $k", Http.call("GET", "/reports/export", Fx.laura.token, query = base + v + mapOf("type" to t0, "format" to f0)), 400, 422)
+            expect(
+                "rango invalido: $k",
+                Http.call(
+                    "GET",
+                    "/reports/export",
+                    Fx.laura.token,
+                    query =
+                    base + v + mapOf("type" to t0, "format" to f0),
+                ),
+                400,
+                422,
+            )
         }
-        expect("staff no puede exportar", Http.call("GET", "/reports/export", Fx.jorge.token, query = base + mapOf("type" to t0, "format" to f0)), *deny)
+        expect(
+            "staff no puede exportar",
+            Http.call(
+                "GET",
+                "/reports/export",
+                Fx.jorge.token,
+                query =
+                base + mapOf("type" to t0, "format" to f0),
+            ),
+            *deny,
+        )
         chk("contenido y fechas dentro de los archivos", null, "abre build/sprint3/out/ y verifica el periodo (manual)")
     }
 }

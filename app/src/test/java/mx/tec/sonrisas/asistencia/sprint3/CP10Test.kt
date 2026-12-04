@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import org.junit.Test
@@ -19,6 +21,10 @@ class CP10Test {
             kinds.keys.any { Regex("add|alta|hire", RegexOption.IGNORE_CASE).containsMatchIn(it) } ||
                 r.text.contains("alta", ignoreCase = true),
         )
-        chk("totales vs historial", null, "${its.size} elementos; compara con el conteo de personnel_history del periodo en la BD")
+        chk(
+            "totales vs historial",
+            null,
+            "${its.size} elementos; compara con el conteo de personnel_history del periodo en la BD",
+        )
     }
 }

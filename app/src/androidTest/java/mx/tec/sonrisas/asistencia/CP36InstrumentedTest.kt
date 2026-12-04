@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia
 
 import android.os.Build
@@ -46,7 +48,10 @@ class CP36InstrumentedTest {
         UserPreferencesRepository.init(context)
 
         val login = AuthRepository.login("diego.hernandez@sonrisascristal.com", "Test1234!")
-        assertTrue("Login (Encargado) fallo en SDK ${Build.VERSION.SDK_INT}: ${login.exceptionOrNull()}", login.isSuccess)
+        assertTrue(
+            "Login (Encargado) fallo en SDK ${Build.VERSION.SDK_INT}: ${login.exceptionOrNull()}",
+            login.isSuccess,
+        )
         val user = UserPreferencesRepository.currentUser()
         assertNotNull("La sesion no se guardo (almacenamiento cifrado)", user)
 

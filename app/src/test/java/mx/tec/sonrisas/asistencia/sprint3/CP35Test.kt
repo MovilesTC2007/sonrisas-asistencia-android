@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import java.net.Inet4Address
@@ -28,7 +30,14 @@ class CP35Test {
     fun CP35_serverExposure() = cp("CP-35") {
         val host = System.getenv("EXPOSURE_HOST") ?: lanHost()
         println("  host bajo prueba: $host")
-        fun open(port: Int) = runCatching { Socket().use { it.connect(InetSocketAddress(host, port), 2000); true } }.getOrDefault(false)
+        fun open(
+            port: Int,
+        ) = runCatching {
+            Socket().use {
+                it.connect(InetSocketAddress(host, port), 2000)
+                true
+            }
+        }.getOrDefault(false)
 
         val trustAll = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
@@ -41,17 +50,63 @@ class CP35Test {
             .followRedirects(false).callTimeout(10, TimeUnit.SECONDS).build()
 
         chk("puerto 443 abierto", open(443))
-        val https = runCatching { client.newCall(Request.Builder().url("https://$host/").build()).execute().use { it.code to it.headers } }
-        chk("acceso HTTPS al gateway", https.getOrNull()?.first == 200, "${https.getOrNull()?.first ?: https.exceptionOrNull()}")
+        val https =
+            runCatching {
+                client.newCall(Request.Builder().url("https://$host/").build()).execute().use {
+                    it.code to
+                        it.headers
+                }
+            }
+        chk(
+            "acceso HTTPS al gateway",
+            https.getOrNull()?.first == 200,
+            "${https.getOrNull()?.first ?: https.exceptionOrNull()}",
+        )
         chk("X-Content-Type-Options en HTTPS", https.getOrNull()?.second?.get("X-Content-Type-Options") == "nosniff")
-        chk("Strict-Transport-Security en HTTPS", null, "valor=${https.getOrNull()?.second?.get("Strict-Transport-Security")} (nginx lo omite para localhost/127.0.0.1)")
+        chk(
+            "Strict-Transport-Security en HTTPS",
+            null,
+            "valor=${https.getOrNull()?.second?.get(
+                "Strict-Transport-Security",
+            )} (nginx lo omite para localhost/127.0.0.1)",
+        )
 
-        val http = runCatching { client.newCall(Request.Builder().url("http://$host/").build()).execute().use { it.code to it.header("Location").orEmpty() } }
-        chk("HTTP redirige a HTTPS", http.getOrNull()?.let { it.first in listOf(301, 302, 307, 308) && it.second.startsWith("https://") } == true, "${http.getOrNull() ?: http.exceptionOrNull()}")
+        val http =
+            runCatching {
+                client.newCall(Request.Builder().url("http://$host/").build()).execute().use {
+                    it.code to
+                        it.header("Location").orEmpty()
+                }
+            }
+        chk(
+            "HTTP redirige a HTTPS",
+            http.getOrNull()?.let {
+                it.first in listOf(301, 302, 307, 308) && it.second.startsWith("https://")
+            } == true,
+            "${http.getOrNull() ?: http.exceptionOrNull()}",
+        )
 
-        val forbidden = mapOf(8000 to "API", 5432 to "PostgreSQL", 9090 to "Prometheus", 3000 to "Grafana directo", 9187 to "postgres-exporter")
-        for ((port, name) in forbidden) chk("$name ($port) NO accesible desde fuera", !open(port), if (open(port)) "ABIERTO" else "cerrado")
-        chk("Grafana a traves de nginx (/grafana/)", null, "HTTP ${runCatching { client.newCall(Request.Builder().url("https://$host/grafana/").build()).execute().use { it.code } }.getOrNull()} (revisa que exija login)")
+        val forbidden = mapOf(
+            8000 to "API",
+            5432 to "PostgreSQL",
+            9090 to "Prometheus",
+            3000 to "Grafana directo",
+            9187 to "postgres-exporter",
+        )
+        for ((port, name) in forbidden) {
+            chk(
+                "$name ($port) NO accesible desde fuera",
+                !open(port),
+                if (open(port)) "ABIERTO" else "cerrado",
+            )
+        }
+        chk(
+            "Grafana a traves de nginx (/grafana/)",
+            null,
+            "HTTP ${runCatching {
+                client.newCall(Request.Builder().url("https://$host/grafana/").build()).execute().use { it.code }
+            }.getOrNull()} (revisa que exija login)",
+        )
     }
 
     private fun lanHost(): String = NetworkInterface.getNetworkInterfaces().toList()

@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import java.util.Base64
@@ -20,13 +22,34 @@ class CP34Test {
             "/reports/export", "/personnel-history/$UNKNOWN_ID", "/roles", "/positions",
         )
         for (p in protectedGet) expect("GET $p sin token", Http.call("GET", p), 401, 403)
-        expect("POST /attendance sin token", Http.call("POST", "/attendance", body = mapOf("user_id" to UNKNOWN_ID, "uuid" to "x")), 401, 403)
-        expect("POST /transfers sin token", Http.call("POST", "/transfers", body = mapOf("user_id" to UNKNOWN_ID)), 401, 403)
+        expect(
+            "POST /attendance sin token",
+            Http.call(
+                "POST",
+                "/attendance",
+                body = mapOf(
+                    "user_id" to UNKNOWN_ID,
+                    "uuid" to "x",
+                ),
+            ),
+            401,
+            403,
+        )
+        expect(
+            "POST /transfers sin token",
+            Http.call("POST", "/transfers", body = mapOf("user_id" to UNKNOWN_ID)),
+            401,
+            403,
+        )
 
         // Token valido / invalido
         val s = Fx.user("cp34")
         val me = Http.call("GET", "/users/me", s.token)
-        chk("ruta protegida con token valido", me.code == 200 && !me.text.contains("password", ignoreCase = true), "HTTP ${me.code}")
+        chk(
+            "ruta protegida con token valido",
+            me.code == 200 && !me.text.contains("password", ignoreCase = true),
+            "HTTP ${me.code}",
+        )
         expect("token basura", Http.call("GET", "/users/me", "no.es.jwt"), 401, 403)
         expect("token con firma alterada", Http.call("GET", "/users/me", s.token.dropLast(3) + "AAA"), 401, 403)
         val parts = s.token.split(".")
@@ -36,13 +59,65 @@ class CP34Test {
 
         // Datos invalidos -> errores controlados
         expect("login sin contraseña", Http.call("POST", "/auth/login", body = mapOf("email" to "a@b.com")), 422)
-        expect("login con correo de >99 caracteres", Http.call("POST", "/auth/login", body = mapOf("email" to "a".repeat(120) + "@b.com", "password" to "x")), 422)
-        expect("login con credenciales incorrectas (D-27)", Http.call("POST", "/auth/login", body = mapOf("email" to "laura.gomez@sonrisascristal.com", "password" to "Test1234")), 400, 401, 403)
-        expect("asistencia con uuid vacio", Http.call("POST", "/attendance", s.token, mapOf("user_id" to s.id, "uuid" to "")), 422)
-        expect("solicitud con tipo invalido", Http.call("POST", "/requests", s.token, mapOf("user_id" to s.id, "type" to "Hacker")), 422)
+        expect(
+            "login con correo de >99 caracteres",
+            Http.call(
+                "POST",
+                "/auth/login",
+                body = mapOf(
+                    "email" to "a".repeat(120) + "@b.com",
+                    "password" to "x",
+                ),
+            ),
+            422,
+        )
+        expect(
+            "login con credenciales incorrectas (D-27)",
+            Http.call(
+                "POST",
+                "/auth/login",
+                body = mapOf(
+                    "email" to "laura.gomez@sonrisascristal.com",
+                    "password" to "Test1234",
+                ),
+            ),
+            400,
+            401,
+            403,
+        )
+        expect(
+            "asistencia con uuid vacio",
+            Http.call(
+                "POST",
+                "/attendance",
+                s.token,
+                mapOf(
+                    "user_id" to s.id,
+                    "uuid" to "",
+                ),
+            ),
+            422,
+        )
+        expect(
+            "solicitud con tipo invalido",
+            Http.call(
+                "POST",
+                "/requests",
+                s.token,
+                mapOf(
+                    "user_id" to s.id,
+                    "type" to "Hacker",
+                ),
+            ),
+            422,
+        )
         expect("id con formato invalido", Http.call("GET", "/users/no-es-uuid", s.token), 422)
         val err = Http.call("GET", "/users/$UNKNOWN_ID", s.token)
-        chk("error controlado sin traza interna", err.code in 400..499 && !err.text.contains("Traceback"), "HTTP ${err.code} ${err.text.take(100)}")
+        chk(
+            "error controlado sin traza interna",
+            err.code in 400..499 && !err.text.contains("Traceback"),
+            "HTTP ${err.code} ${err.text.take(100)}",
+        )
 
         // Logout invalida el token (jti)
         expect("logout", Http.call("POST", "/auth/logout", s.token), 200, 204)

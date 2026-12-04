@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import com.google.gson.JsonObject
@@ -13,10 +15,16 @@ class CP09Test {
         val s = Fx.user("cp09", true)
         val spoof = Fx.laura.id
         val r = Http.call(
-            "POST", "/attendance", s.token,
+            "POST",
+            "/attendance",
+            s.token,
             mapOf(
-                "user_id" to s.id, "uuid" to UUID.randomUUID().toString(),
-                "created_by" to spoof, "registered_by" to spoof, "updated_by" to spoof, "actor_id" to spoof,
+                "user_id" to s.id,
+                "uuid" to UUID.randomUUID().toString(),
+                "created_by" to spoof,
+                "registered_by" to spoof,
+                "updated_by" to spoof,
+                "actor_id" to spoof,
             ),
         )
         if (!expect("staff registra su asistencia (autor falsificado en el body)", r, 200, 201)) return@cp
@@ -27,7 +35,9 @@ class CP09Test {
         }
 
         fun detail(): JsonObject? = Http.call(
-            "GET", "/users/${s.id}/attendance/details", Fx.laura.token,
+            "GET",
+            "/users/${s.id}/attendance/details",
+            Fx.laura.token,
             query = mapOf("from" to TODAY, "to" to TODAY),
         ).items().firstOrNull()
 
@@ -36,7 +46,9 @@ class CP09Test {
             chk("detalle de asistencia (/users/{id}/attendance/details)", false, "sin registros")
             return@cp
         }
-        val authorKeys = before.keySet().filter { Regex("registered|created|captur|actor|by", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+        val authorKeys = before.keySet().filter {
+            Regex("registered|created|captur|actor|by", RegexOption.IGNORE_CASE).containsMatchIn(it)
+        }
         chk("campo de autor en el detalle", authorKeys.isNotEmpty(), "keys=${before.keySet()}")
         val vals = authorKeys.associateWith { before.s(it) }
         val spoofed = vals.values.any { it == spoof }
@@ -45,7 +57,8 @@ class CP09Test {
 
         expect(
             "encargado corrige la asistencia",
-            Http.call("PUT", "/attendance/$aid", Fx.diego.token, mapOf("notes" to "Correccion CP-09")), 200,
+            Http.call("PUT", "/attendance/$aid", Fx.diego.token, mapOf("notes" to "Correccion CP-09")),
+            200,
         )
         val after = detail()
         val corrKeys = after?.keySet()?.filter {
@@ -56,7 +69,14 @@ class CP09Test {
         }
         // Sin campo de correccion tambien vale que el autor pase a ser el encargado que corrigio
         val authorNow = authorKeys.associateWith { after?.s(it) }
-        val authorIsDiego = authorNow.values.any { v -> v == Fx.diego.id || v?.contains("Diego", ignoreCase = true) == true }
-        chk("RF-09: queda registrado quien corrigio (encargado)", corrOk || authorIsDiego, "campos=$corrKeys autor tras corregir=$authorNow")
+        val authorIsDiego = authorNow.values.any { v ->
+            v == Fx.diego.id ||
+                v?.contains("Diego", ignoreCase = true) == true
+        }
+        chk(
+            "RF-09: queda registrado quien corrigio (encargado)",
+            corrOk || authorIsDiego,
+            "campos=$corrKeys autor tras corregir=$authorNow",
+        )
     }
 }

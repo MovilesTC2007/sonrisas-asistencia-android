@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import org.junit.Test
@@ -12,15 +14,73 @@ class CP12Test {
     fun CP12_modifyByRole() = cp("CP-12") {
         val a = Fx.user("cp12a")
         val b = Fx.user("cp12b")
-        expect("staff da de baja a otro staff (D-39)", Http.call("POST", "/users/${b.id}/deactivate", a.token, mapOf("last_day" to TODAY, "reason" to "Renuncia")), *deny)
-        expect("staff se cambia el rol a encargado (D-41)", Http.call("PUT", "/users/${a.id}/role", a.token, mapOf("role_id" to Fx.encRole)), *deny)
-        expect("staff se cambia a estancia Norte (D-41)", Http.call("PUT", "/users/${a.id}/role", a.token, mapOf("role_id" to Fx.staffRole, "daycare_id" to Fx.norte)), *deny)
-        expect("staff edita perfil de otro", Http.call("PUT", "/users/${b.id}", a.token, mapOf("name" to "Hack", "lastname" to "Hack", "email" to b.email)), *deny)
-        val own = Http.call("PUT", "/users/${a.id}", a.token, mapOf("name" to a.user.s("name"), "lastname" to a.user.s("lastname"), "email" to a.email))
+        expect(
+            "staff da de baja a otro staff (D-39)",
+            Http.call(
+                "POST",
+                "/users/${b.id}/deactivate",
+                a.token,
+                mapOf(
+                    "last_day" to TODAY,
+                    "reason" to "Renuncia",
+                ),
+            ),
+            *deny,
+        )
+        expect(
+            "staff se cambia el rol a encargado (D-41)",
+            Http.call(
+                "PUT",
+                "/users/${a.id}/role",
+                a.token,
+                mapOf(
+                    "role_id" to Fx.encRole,
+                ),
+            ),
+            *deny,
+        )
+        expect(
+            "staff se cambia a estancia Norte (D-41)",
+            Http.call(
+                "PUT",
+                "/users/${a.id}/role",
+                a.token,
+                mapOf(
+                    "role_id" to Fx.staffRole,
+                    "daycare_id" to Fx.norte,
+                ),
+            ),
+            *deny,
+        )
+        expect(
+            "staff edita perfil de otro",
+            Http.call(
+                "PUT",
+                "/users/${b.id}",
+                a.token,
+                mapOf(
+                    "name" to "Hack",
+                    "lastname" to "Hack",
+                    "email" to b.email,
+                ),
+            ),
+            *deny,
+        )
+        val own = Http.call(
+            "PUT",
+            "/users/${a.id}",
+            a.token,
+            mapOf(
+                "name" to a.user.s("name"),
+                "lastname" to a.user.s("lastname"),
+                "email" to a.email,
+            ),
+        )
         chk("staff edita su propio perfil (permitido)", own.code == 200, "HTTP ${own.code}")
 
         val areas = Http.call("GET", "/daycares/${Fx.day}/areas", Fx.diego.token).items()
-        val area = areas.firstOrNull { it.s("name")?.contains("lact", ignoreCase = true) == true } ?: areas.firstOrNull()
+        val area =
+            areas.firstOrNull { it.s("name")?.contains("lact", ignoreCase = true) == true } ?: areas.firstOrNull()
         if (area == null) {
             chk("area para la prueba", null, "no encontre areas")
             return@cp

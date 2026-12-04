@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import org.junit.Test
@@ -11,13 +13,28 @@ class CP32Test {
     @Test
     fun CP32_notificationLatency() = cp("CP-32") {
         val spec = Http.call("GET", "/openapi.json").obj?.get("paths")?.asJsonObject?.keySet().orEmpty()
-        val notif = spec.filter { Regex("notif|push|alert|aviso|device|fcm", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-        chk("canal de notificaciones en la API", null, if (notif.isEmpty()) "NO existe (sin push/FCM): el aviso en tiempo real no esta implementado" else "$notif")
+        val notif = spec.filter {
+            Regex("notif|push|alert|aviso|device|fcm", RegexOption.IGNORE_CASE).containsMatchIn(it)
+        }
+        chk(
+            "canal de notificaciones en la API",
+            null,
+            if (notif.isEmpty()) "NO existe (sin push/FCM): el aviso en tiempo real no esta implementado" else "$notif",
+        )
 
         val emp = Fx.user("cp32", true)
         val baseline = Http.call("GET", "/users/${emp.id}/requests", Fx.diego.token).items().size
         val t0 = System.nanoTime()
-        val r = Http.call("POST", "/requests", emp.token, mapOf("user_id" to emp.id, "type" to "Personal Leave", "notes" to "CP-32 latencia $RUN"))
+        val r = Http.call(
+            "POST",
+            "/requests",
+            emp.token,
+            mapOf(
+                "user_id" to emp.id,
+                "type" to "Personal Leave",
+                "notes" to "CP-32 latencia $RUN",
+            ),
+        )
         if (!expect("empleado envia la solicitud", r, 201)) return@cp
         var seenMs: Long? = null
         var last = ""
@@ -30,6 +47,10 @@ class CP32Test {
             }
             Thread.sleep(250)
         }
-        chk("solicitud visible para el responsable en <= 10 s (consulta, no push)", seenMs != null, "latencia=${seenMs ?: ">10000"} ms; ultima respuesta: $last")
+        chk(
+            "solicitud visible para el responsable en <= 10 s (consulta, no push)",
+            seenMs != null,
+            "latencia=${seenMs ?: ">10000"} ms; ultima respuesta: $last",
+        )
     }
 }

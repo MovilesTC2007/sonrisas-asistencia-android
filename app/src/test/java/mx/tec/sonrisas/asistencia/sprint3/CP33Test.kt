@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming", "CyclomaticComplexMethod")
+
 package mx.tec.sonrisas.asistencia.sprint3
 
 import java.io.File
@@ -13,15 +15,34 @@ class CP33Test {
     fun CP33_dbPersistenceAndIntegrity() = cp("CP-33") {
         val d = Fx.diego
         val u = Fx.user("cp33")
-        val ar = Http.call("POST", "/areas", d.token, mapOf("daycare_id" to d.daycare, "name" to "CP33 $RUN", "minimum_active_staff" to 1))
+        val ar = Http.call(
+            "POST",
+            "/areas",
+            d.token,
+            mapOf(
+                "daycare_id" to d.daycare,
+                "name" to "CP33 $RUN",
+                "minimum_active_staff" to 1,
+            ),
+        )
         if (!expect("crear area", ar, 201)) return@cp
         val areaId = ar.id("area_id", "id", "add_area") ?: run {
             chk("id del area", false, ar.text.take(150))
             return@cp
         }
         val sr = Http.call(
-            "POST", "/shifts", d.token,
-            mapOf("user_id" to u.id, "area_id" to areaId, "entry_hour" to "08:00:00", "exit_hour" to "16:00:00", "workday" to 1, "valid_from" to TODAY, "is_active" to true),
+            "POST",
+            "/shifts",
+            d.token,
+            mapOf(
+                "user_id" to u.id,
+                "area_id" to areaId,
+                "entry_hour" to "08:00:00",
+                "exit_hour" to "16:00:00",
+                "workday" to 1,
+                "valid_from" to TODAY,
+                "is_active" to true,
+            ),
         )
         if (!expect("crear turno ligado a usuario y area", sr, 201)) return@cp
         val shiftId = sr.id("shift_id", "id", "add_shift")
@@ -49,12 +70,19 @@ class CP33Test {
                 return false
             }
             val recovered = waitApi(60_000)
-            chk("la API se recupera sola tras reiniciar la BD", recovered, if (recovered) "ok" else "sigue respondiendo 503 (conexiones viejas, sin reconexion)")
+            chk(
+                "la API se recupera sola tras reiniciar la BD",
+                recovered,
+                if (recovered) "ok" else "sigue respondiendo 503 (conexiones viejas, sin reconexion)",
+            )
             if (!recovered) {
                 runCatching {
                     ProcessBuilder("docker", "compose", "-f", "compose.yml", "-f", "compose.dev.yml", "restart", "api")
                         .directory(dir).redirectErrorStream(true).start()
-                        .also { it.inputStream.readBytes(); it.waitFor() }
+                        .also {
+                            it.inputStream.readBytes()
+                            it.waitFor()
+                        }
                 }
                 chk("API operativa tras reiniciar su contenedor", waitApi(180_000))
             }
@@ -64,20 +92,64 @@ class CP33Test {
         val a = Http.call("GET", "/areas/$areaId", d.token)
         after("el area persiste tras el reinicio", a.code == 200 && a.text.contains("CP33 $RUN"), "HTTP ${a.code}")
         val sh = Http.call("GET", "/shifts/$shiftId", d.token)
-        after("el turno persiste y conserva su area", sh.code == 200 && sh.text.contains(areaId), "HTTP ${sh.code} ${sh.text.take(120)}")
+        after(
+            "el turno persiste y conserva su area",
+            sh.code == 200 && sh.text.contains(areaId),
+            "HTTP ${sh.code} ${sh.text.take(120)}",
+        )
         val us = Http.call("GET", "/users/${u.id}", d.token)
-        after("el usuario persiste", us.code == 200 && us.text.contains("cp33$RUN"), "HTTP ${us.code} ${us.text.take(200)}")
+        after(
+            "el usuario persiste",
+            us.code == 200 && us.text.contains("cp33$RUN"),
+            "HTTP ${us.code} ${us.text.take(200)}",
+        )
 
         // Referencias invalidas: deben rechazarse con 4xx controlado (un 500 es rechazo no controlado)
         fun rejected(label: String, r: Resp) = chk(label, r.code in 400..499, "HTTP ${r.code} ${r.text.take(100)}")
         rejected(
             "turno con area inexistente",
-            Http.call("POST", "/shifts", d.token, mapOf("user_id" to u.id, "area_id" to UNKNOWN_ID, "entry_hour" to "08:00:00", "exit_hour" to "16:00:00", "workday" to 1, "is_active" to true)),
+            Http.call(
+                "POST",
+                "/shifts",
+                d.token,
+                mapOf(
+                    "user_id" to u.id,
+                    "area_id" to UNKNOWN_ID,
+                    "entry_hour" to "08:00:00",
+                    "exit_hour" to "16:00:00",
+                    "workday" to 1,
+                    "is_active" to true,
+                ),
+            ),
         )
         rejected(
             "turno con usuario inexistente",
-            Http.call("POST", "/shifts", d.token, mapOf("user_id" to UNKNOWN_ID, "area_id" to areaId, "entry_hour" to "08:00:00", "exit_hour" to "16:00:00", "workday" to 1, "is_active" to true)),
+            Http.call(
+                "POST",
+                "/shifts",
+                d.token,
+                mapOf(
+                    "user_id" to UNKNOWN_ID,
+                    "area_id" to areaId,
+                    "entry_hour" to "08:00:00",
+                    "exit_hour" to "16:00:00",
+                    "workday" to 1,
+                    "is_active" to true,
+                ),
+            ),
         )
-        rejected("area con estancia inexistente", Http.call("POST", "/areas", Fx.laura.token, mapOf("daycare_id" to UNKNOWN_ID, "name" to "X", "minimum_active_staff" to 1)))
+        rejected(
+            "area con estancia inexistente",
+            Http.call(
+                "POST",
+                "/areas",
+                Fx.laura.token,
+                mapOf(
+                    "daycare_id" to UNKNOWN_ID,
+                    "name" to "X",
+                    "minimum_active_staff" to 1,
+                ),
+            ),
+        )
     }
 }
