@@ -1,5 +1,6 @@
 [README.md](https://github.com/user-attachments/files/35890560/README.md)
 # Sonrisas Asistencia
+<img width="277" height="247" alt="image" src="https://github.com/user-attachments/assets/d1cdf61f-57c9-44e7-91fb-6c6bb22114b5" />
 
 Aplicación móvil y servidor para el control de asistencia, turnos y personal de la **Fundación Estancias Infantiles Sonrisas de Cristal A.C.**, hecha por el Equipo 5 en el curso TC2007B.
 
