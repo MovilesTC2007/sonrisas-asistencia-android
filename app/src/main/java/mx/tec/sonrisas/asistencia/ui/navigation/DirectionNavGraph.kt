@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -15,18 +16,29 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import java.util.Map.entry
-import kotlinx.coroutines.delay
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.DireccionRepository
+import mx.tec.sonrisas.asistencia.data.ReportFileSaver
+import mx.tec.sonrisas.asistencia.data.SavedReport
+import mx.tec.sonrisas.asistencia.data.local.CachedUser
+import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
+import mx.tec.sonrisas.asistencia.data.remote.ApiException
+import mx.tec.sonrisas.asistencia.ui.components.LoadStateContent
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasDatePickerDialog
+import mx.tec.sonrisas.asistencia.ui.components.rememberLoad
+import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ALL_ESTANCIAS
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ChangeEventDetailScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ChangeHistoryScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ChangeKind
+import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.DireccionProfile
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.DireccionProfileScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciaDetailScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciaFilter
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.EstanciasListScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ExportContent
+import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ExportStatus
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.HistoryPeriod
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ManagementDashboardScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.NewResponsableScreen
@@ -38,63 +50,56 @@ import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ReportsScreen
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.ReportsView
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatisticsContent
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatsPeriod
-import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.TRANSFER_CODE_LENGTH
-import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.TransferAccountScreen
-import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.TransferStep
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterChanges
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterEstancias
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
 
-private const val REFRESH_MOCK_MS = 800L
-
 // Panel
-
 @Composable
 internal fun DireccionHomeDestination(
     navController: NavHostController,
     entry: NavBackStackEntry,
 ) {
-    var isRefreshing by remember { mutableStateOf(false) }
-    var updatedLabel by rememberSaveable { mutableStateOf(MockData.UPDATED_LABEL) }
-    val scope = rememberCoroutineScope()
+    // El nombre sale del perfil guardado al iniciar sesión: no hace falta otra llamada.
+    var directorName by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        UserPreferencesRepository.currentUser()?.let { directorName = "${it.name} ${it.lastname}" }
+    }
+    val load = rememberLoad { DireccionRepository.overview() }
 
-    ManagementDashboardScreen(
-        directorName = MockData.DIRECTOR_NAME,
-        dateLabel = MockData.TODAY_LABEL,
-        updatedLabel = updatedLabel,
-        isRefreshing = isRefreshing,
-        onRefresh = {
-            scope.launch {
-                isRefreshing = true
-                delay(REFRESH_MOCK_MS)
-                updatedLabel = "Actualizado hace un momento"
-                isRefreshing = false
-            }
-        },
-        totalStaff = MockData.TOTAL_STAFF,
-        presentToday = MockData.PRESENT_TODAY,
-        hiresThisMonth = MockData.HIRES_THIS_MONTH,
-        departuresThisMonth = MockData.DEPARTURES_THIS_MONTH,
-        monthName = MockData.MONTH_NAME,
-        alertCount = MockData.alertCount,
-        worstCoverage = MockData.worstCoverage,
-        totalEstancias = MockData.TOTAL_ESTANCIAS,
-        weeklyAbsenteeism = MockData.weeklyAbsenteeism,
-        onAlertClick = {
-            entry.ifResumed {
-                navController.navigate(SonrisasRoutes.estanciasList(EstanciaFilter.WithAlert.name))
-            }
-        },
-        onEstanciaClick = { id ->
-            entry.ifResumed { navController.navigate(SonrisasRoutes.estanciaDetail(id)) }
-        },
-        onViewAllClick = {
-            entry.ifResumed { navController.navigate(SonrisasRoutes.estanciasList()) }
-        },
-        onNewResponsableClick = {
-            entry.ifResumed { navController.navigate(SonrisasRoutes.NEW_RESPONSABLE) }
-        },
-    )
+    LoadStateContent(load) { data ->
+        ManagementDashboardScreen(
+            directorName = directorName,
+            dateLabel = todayLabel(),
+            updatedLabel = remember(data) { updatedLabel() },
+            isRefreshing = load.isRefreshing,
+            onRefresh = load.reload,
+            totalStaff = data.totalStaff,
+            presentToday = data.presentToday,
+            hiresThisMonth = data.hiresMonth,
+            departuresThisMonth = data.departuresMonth,
+            monthName = currentMonthName(),
+            alertCount = data.alertCount,
+            worstCoverage = remember(data) { data.worstCoverage.map { it.toListItem() } },
+            totalEstancias = data.totalDaycares,
+            weeklyAbsenteeism = remember(data) { data.weeklyAbsenteeism.map { it.toModel() } },
+            weekLabel = weekRangeLabel(businessToday().mondayOfWeek()),
+            onAlertClick = {
+                entry.ifResumed {
+                    navController.navigate(SonrisasRoutes.estanciasList(EstanciaFilter.WithAlert.name))
+                }
+            },
+            onEstanciaClick = { id ->
+                entry.ifResumed { navController.navigate(SonrisasRoutes.estanciaDetail(id)) }
+            },
+            onViewAllClick = {
+                entry.ifResumed { navController.navigate(SonrisasRoutes.estanciasList()) }
+            },
+            onNewResponsableClick = {
+                entry.ifResumed { navController.navigate(SonrisasRoutes.NEW_RESPONSABLE) }
+            },
+        )
+    }
 }
 
 // Estancias
@@ -127,15 +132,13 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
 
         pushComposable(
             route = SonrisasRoutes.ESTANCIA_DETAIL,
-            arguments = listOf(navArgument(SonrisasRoutes.ESTANCIA_ID_ARG) { type = NavType.IntType }),
+            arguments = listOf(navArgument(SonrisasRoutes.ESTANCIA_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
-            val estancia = entry.arguments
-                ?.getInt(SonrisasRoutes.ESTANCIA_ID_ARG)
-                ?.let { MockData.estanciaDetail(it) }
+            val estanciaId = entry.arguments?.getString(SonrisasRoutes.ESTANCIA_ID_ARG).orEmpty()
+            val load = rememberLoad(estanciaId) { DireccionRepository.daycareSummary(estanciaId) }
 
-            if (estancia == null) {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            } else {
+            LoadStateContent(load) { summary ->
+                val estancia = remember(summary) { summary.toDetail() }
                 EstanciaDetailScreen(
                     estancia = estancia,
                     onBack = { entry.ifResumed { navController.popBackStack() } },
@@ -158,18 +161,28 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
 
         pushComposable(
             route = SonrisasRoutes.PERSON_DETAIL,
-            arguments = listOf(navArgument(SonrisasRoutes.PERSON_ID_ARG) { type = NavType.IntType }),
+            arguments = listOf(navArgument(SonrisasRoutes.PERSON_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
-            val person = entry.arguments
-                ?.getInt(SonrisasRoutes.PERSON_ID_ARG)
-                ?.let { MockData.personDetail(it) }
+            val personId = entry.arguments?.getString(SonrisasRoutes.PERSON_ID_ARG).orEmpty()
+            // Mes que se está viendo (primer día, "yyyy-MM-dd"); arranca en el mes actual.
+            var month by rememberSaveable { mutableStateOf(businessToday().withDayOfMonth(1).toString()) }
+            val monthDate = LocalDate.parse(month)
+            val load = rememberLoad(personId to month) {
+                DireccionRepository.userSummary(personId, monthDate.toString().take(7))
+            }
 
-            if (person == null) {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            } else {
+            LoadStateContent(load) { summary ->
+                val person = remember(summary) { summary.toDetail() }
+                val nextMonth = monthDate.plusMonths(1)
                 PersonDetailScreen(
                     person = person,
                     onBack = { entry.ifResumed { navController.popBackStack() } },
+                    onPreviousMonth = { month = monthDate.minusMonths(1).toString() },
+                    onNextMonth = if (!nextMonth.isAfter(businessToday())) {
+                        { month = nextMonth.toString() }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -177,12 +190,12 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
             route = SonrisasRoutes.HISTORY_LIST,
             arguments = listOf(
                 navArgument(SonrisasRoutes.HISTORY_ESTANCIA_ARG) {
-                    type = NavType.IntType
+                    type = NavType.StringType
                     defaultValue = SonrisasRoutes.NO_ESTANCIA
                 },
             ),
         ) { entry ->
-            val estanciaId = entry.arguments?.getInt(SonrisasRoutes.HISTORY_ESTANCIA_ARG)
+            val estanciaId = entry.arguments?.getString(SonrisasRoutes.HISTORY_ESTANCIA_ARG)
                 ?: SonrisasRoutes.NO_ESTANCIA
             HistoryDestination(
                 initialEstanciaId = estanciaId,
@@ -202,17 +215,14 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
 
         pushComposable(
             route = SonrisasRoutes.HISTORY_EVENT,
-            arguments = listOf(navArgument(SonrisasRoutes.HISTORY_EVENT_ID_ARG) { type = NavType.IntType }),
+            arguments = listOf(navArgument(SonrisasRoutes.HISTORY_EVENT_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
-            val event = entry.arguments
-                ?.getInt(SonrisasRoutes.HISTORY_EVENT_ID_ARG)
-                ?.let { MockData.changeEvent(it) }
+            val eventId = entry.arguments?.getString(SonrisasRoutes.HISTORY_EVENT_ID_ARG).orEmpty()
+            val load = rememberLoad(eventId) { DireccionRepository.historyItem(eventId) }
 
-            if (event == null) {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            } else {
+            LoadStateContent(load) { item ->
                 ChangeEventDetailScreen(
-                    event = event,
+                    event = remember(item) { item.toChangeEvent() },
                     onBack = { entry.ifResumed { navController.popBackStack() } },
                 )
             }
@@ -223,19 +233,23 @@ internal fun NavGraphBuilder.estanciasGraph(navController: NavHostController) {
 @Composable
 private fun EstanciasListDestination(
     initialFilter: EstanciaFilter,
-    onEstanciaClick: (Int) -> Unit,
+    onEstanciaClick: (String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
+    val load = rememberLoad { DireccionRepository.daycares() }
 
-    EstanciasListScreen(
-        estancias = filterEstancias(MockData.estancias, query, filter),
-        query = query,
-        onQueryChange = { query = it },
-        selectedFilter = filter,
-        onFilterChange = { filter = it },
-        onEstanciaClick = onEstanciaClick,
-    )
+    LoadStateContent(load) { data ->
+        val items = remember(data) { data.items.map { it.toListItem() } }
+        EstanciasListScreen(
+            estancias = filterEstancias(items, query, filter),
+            query = query,
+            onQueryChange = { query = it },
+            selectedFilter = filter,
+            onFilterChange = { filter = it },
+            onEstanciaClick = onEstanciaClick,
+        )
+    }
 }
 
 // Reportes
@@ -255,7 +269,7 @@ internal fun NavGraphBuilder.reportesGraph(navController: NavHostController) {
                     defaultValue = null
                 },
                 navArgument(SonrisasRoutes.REPORTS_ESTANCIA_ARG) {
-                    type = NavType.IntType
+                    type = NavType.StringType
                     defaultValue = SonrisasRoutes.NO_ESTANCIA
                 },
             ),
@@ -263,7 +277,7 @@ internal fun NavGraphBuilder.reportesGraph(navController: NavHostController) {
             val viewName = entry.arguments?.getString(SonrisasRoutes.REPORTS_VIEW_ARG)
             ReportsDestination(
                 initialView = ReportsView.entries.firstOrNull { it.name == viewName } ?: ReportsView.Statistics,
-                initialEstanciaId = entry.arguments?.getInt(SonrisasRoutes.REPORTS_ESTANCIA_ARG)
+                initialEstanciaId = entry.arguments?.getString(SonrisasRoutes.REPORTS_ESTANCIA_ARG)
                     ?: SonrisasRoutes.NO_ESTANCIA,
                 onEstanciaClick = { id ->
                     entry.ifResumed { navController.navigate(SonrisasRoutes.estanciaDetail(id)) }
@@ -276,85 +290,278 @@ internal fun NavGraphBuilder.reportesGraph(navController: NavHostController) {
 @Composable
 private fun ReportsDestination(
     initialView: ReportsView,
-    initialEstanciaId: Int,
-    onEstanciaClick: (Int) -> Unit,
+    initialEstanciaId: String,
+    onEstanciaClick: (String) -> Unit,
 ) {
     var view by rememberSaveable { mutableStateOf(initialView) }
-    var statsPeriod by rememberSaveable { mutableStateOf(StatsPeriod.Today) }
-    var reportType by rememberSaveable { mutableStateOf(ReportType.Turnover) }
-    var estancia by rememberSaveable { mutableStateOf(MockData.exportEstanciaLabel(initialEstanciaId)) }
-    var exportPeriod by rememberSaveable { mutableStateOf(ReportPeriod.Month) }
-    var format by rememberSaveable { mutableStateOf(ReportFormat.Pdf) }
 
     ReportsScreen(
         view = view,
         onViewChange = { view = it },
-        offlineSince = MockData.offlineSince,
     ) {
         when (view) {
-            ReportsView.Statistics -> StatisticsContent(
-                period = statsPeriod,
-                onPeriodChange = { statsPeriod = it },
-                stats = MockData.statistics(statsPeriod),
-                trend = MockData.weeklyAbsenteeism,
-                ranking = MockData.ranking,
-                alerts = MockData.stayAlerts,
-                onEstanciaClick = onEstanciaClick,
-            )
-
-            ReportsView.Export -> ExportContent(
-                reportType = reportType,
-                onReportTypeChange = { reportType = it },
-                estancia = estancia,
-                estanciaOptions = MockData.exportEstanciaOptions,
-                onEstanciaChange = { estancia = it },
-                period = exportPeriod,
-                onPeriodChange = { exportPeriod = it },
-                format = format,
-                onFormatChange = { format = it },
-                canDownload = MockData.offlineSince == null,
-                hasError = false,
-                // La descarga real llega con el backend.
-                onDownloadClick = {},
-            )
+            ReportsView.Statistics -> StatisticsDestination(onEstanciaClick = onEstanciaClick)
+            ReportsView.Export -> ExportDestination(initialEstanciaId = initialEstanciaId)
         }
     }
 }
 
+// Estadísticas: Hoy, una semana o un mes elegibles. Nunca se navega al futuro.
+@Composable
+private fun StatisticsDestination(onEstanciaClick: (String) -> Unit) {
+    val today = remember { businessToday() }
+    var period by rememberSaveable { mutableStateOf(StatsPeriod.Today) }
+    // Cualquier fecha dentro de la semana o mes elegido ("yyyy-MM-dd").
+    var ref by rememberSaveable { mutableStateOf(today.toString()) }
+    val window = statsWindow(period, LocalDate.parse(ref), today)
+
+    val load =
+        rememberLoad(period to window.apiRef) { DireccionRepository.statistics(period.apiValue(), window.apiRef) }
+    LoadStateContent(load, embedded = true) { data ->
+        StatisticsContent(
+            period = period,
+            onPeriodChange = {
+                period = it
+                ref = today.toString()
+            },
+            stats = remember(data) { data.toSummary() },
+            trend = remember(data) { data.chart.map { it.toModel() } },
+            ranking = remember(data) { data.ranking.map { it.toListItem() } },
+            alerts = remember(data) { data.alerts.map { it.toModel() } },
+            rangeLabel = window.rangeLabel,
+            chartTitle = window.chartTitle,
+            onPrevious = window.previousRef?.let { previous -> { ref = previous.toString() } },
+            onNext = window.nextRef?.let { next -> { ref = next.toString() } },
+            onEstanciaClick = onEstanciaClick,
+        )
+    }
+}
+
+// Exportar: el backend arma el PDF/Excel; aquí se eligen los filtros, se descarga y se guarda.
+@Composable
+private fun ExportDestination(initialEstanciaId: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val today = remember { businessToday() }
+
+    var reportType by rememberSaveable { mutableStateOf(ReportType.Attendance) }
+    var estanciaId by rememberSaveable { mutableStateOf(initialEstanciaId) } // "" = todas
+    var period by rememberSaveable { mutableStateOf(ReportPeriod.Month) }
+    var ref by rememberSaveable { mutableStateOf(today.toString()) }
+    var customFrom by rememberSaveable { mutableStateOf(today.withDayOfMonth(1).toString()) }
+    var customTo by rememberSaveable { mutableStateOf(today.toString()) }
+    var format by rememberSaveable { mutableStateOf(ReportFormat.Pdf) }
+    var status by remember { mutableStateOf<ExportStatus>(ExportStatus.Idle) }
+    var saved by remember { mutableStateOf<SavedReport?>(null) }
+    var picking by remember { mutableStateOf<String?>(null) } // "from" | "to" | null
+
+    var daycares by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        DireccionRepository.daycares().onSuccess { list ->
+            daycares = list.items.map { it.id to it.name.displayName() }.sortedBy { it.second }
+        }
+    }
+
+    // Cualquier cambio de filtro invalida el aviso del reporte anterior.
+    fun changed() {
+        if (status !is ExportStatus.Downloading) status = ExportStatus.Idle
+    }
+
+    val fromDate = LocalDate.parse(customFrom)
+    val toDate = LocalDate.parse(customTo)
+    val window = exportWindow(period, LocalDate.parse(ref), fromDate to toDate, today)
+
+    ExportDatePicker(
+        picking = picking,
+        from = fromDate,
+        to = toDate,
+        today = today,
+        onFromChange = { customFrom = it.toString() },
+        onToChange = { customTo = it.toString() },
+        onClose = { changedDate ->
+            picking = null
+            if (changedDate) changed()
+        },
+    )
+
+    ExportContent(
+        reportType = reportType,
+        onReportTypeChange = {
+            reportType = it
+            changed()
+        },
+        estancia = daycares.firstOrNull { it.first == estanciaId }?.second ?: ALL_ESTANCIAS,
+        estanciaOptions = listOf(ALL_ESTANCIAS) + daycares.map { it.second },
+        onEstanciaChange = { label ->
+            estanciaId = daycares.firstOrNull { it.second == label }?.first ?: SonrisasRoutes.NO_ESTANCIA
+            changed()
+        },
+        period = period,
+        onPeriodChange = {
+            period = it
+            ref = today.toString()
+            changed()
+        },
+        rangeLabel = window.rangeLabel,
+        onPrevious = {
+            ref = window.previousRef.toString()
+            changed()
+        },
+        onNext = window.nextRef?.let { next ->
+            {
+                ref = next.toString()
+                changed()
+            }
+        },
+        customFromLabel = fromDate.mediumLabel(),
+        customToLabel = toDate.mediumLabel(),
+        onCustomFromClick = { picking = "from" },
+        onCustomToClick = { picking = "to" },
+        format = format,
+        onFormatChange = {
+            format = it
+            changed()
+        },
+        status = status,
+        onDownloadClick = {
+            status = ExportStatus.Downloading
+            scope.launch {
+                DireccionRepository.exportReport(
+                    type = reportType.apiValue(),
+                    format = format.apiValue(),
+                    from = window.from.toString(),
+                    to = window.to.toString(),
+                    daycareId = estanciaId.ifEmpty { null },
+                ).mapCatching { ReportFileSaver.save(context, it) }
+                    .fold(
+                        onSuccess = {
+                            saved = it
+                            status = ExportStatus.Saved(it.fileName, it.savedToDownloads)
+                        },
+                        onFailure = {
+                            status = ExportStatus.Failed(
+                                (it as? ApiException)?.message
+                                    ?: "No se pudo descargar el reporte. Revisa tu conexión.",
+                            )
+                        },
+                    )
+            }
+        },
+        onOpenClick = { saved?.let { ReportFileSaver.open(context, it) } },
+        onShareClick = { saved?.let { ReportFileSaver.share(context, it) } },
+    )
+}
+
+// Calendario de "Desde" / "Hasta" del rango personalizado. picking: "from" | "to" | null.
+@Composable
+private fun ExportDatePicker(
+    picking: String?,
+    from: LocalDate,
+    to: LocalDate,
+    today: LocalDate,
+    onFromChange: (LocalDate) -> Unit,
+    onToChange: (LocalDate) -> Unit,
+    onClose: (changed: Boolean) -> Unit,
+) {
+    when (picking) {
+        "from" -> SonrisasDatePickerDialog(
+            title = "Desde",
+            initialDate = from,
+            maximumDate = to,
+            onConfirm = {
+                onFromChange(it)
+                onClose(true)
+            },
+            onDismiss = { onClose(false) },
+        )
+        "to" -> SonrisasDatePickerDialog(
+            title = "Hasta",
+            initialDate = to,
+            minimumDate = from,
+            maximumDate = today,
+            onConfirm = {
+                onToChange(it)
+                onClose(true)
+            },
+            onDismiss = { onClose(false) },
+        )
+    }
+}
+
+// Historial: el periodo lo filtra el backend; estancia y tipo se filtran sobre lo que llegó.
 @Composable
 private fun HistoryDestination(
-    initialEstanciaId: Int,
+    initialEstanciaId: String,
     onBack: () -> Unit,
-    onEventClick: (Int) -> Unit,
+    onEventClick: (String) -> Unit,
     onReportsClick: () -> Unit,
 ) {
-    var estancia by rememberSaveable { mutableStateOf(MockData.historyEstanciaLabel(initialEstanciaId)) }
     var period by rememberSaveable { mutableStateOf(HistoryPeriod.Week) }
     var kind by rememberSaveable { mutableStateOf<ChangeKind?>(null) }
+    // null = todavía no se elige: se usa la estancia con la que se abrió la pantalla.
+    var estancia by rememberSaveable { mutableStateOf<String?>(null) }
+    var daycares by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        DireccionRepository.daycares().onSuccess { list ->
+            daycares = list.items.map { it.id to it.name.displayName() }.sortedBy { it.second }
+        }
+    }
+    val selected = estancia ?: daycares.firstOrNull { it.first == initialEstanciaId }?.second ?: ALL_ESTANCIAS
 
-    ChangeHistoryScreen(
-        events = filterChanges(MockData.changeEvents, estancia, period, kind),
-        estanciaOptions = MockData.historyEstanciaOptions,
-        estancia = estancia,
-        onEstanciaChange = { estancia = it },
-        period = period,
-        onPeriodChange = { period = it },
-        kind = kind,
-        onKindChange = { kind = it },
-        onBack = onBack,
-        onEventClick = onEventClick,
-        onReportsClick = onReportsClick,
-    )
+    val load = rememberLoad(period) { DireccionRepository.history(period.apiValue()) }
+    LoadStateContent(load) { data ->
+        val events = remember(data) { data.items.map { it.toChangeEvent() } }
+        val names = daycares.map { it.second }.ifEmpty { events.mapNotNull { it.estancia }.distinct().sorted() }
+        ChangeHistoryScreen(
+            events = filterChanges(events, selected, kind),
+            estanciaOptions = listOf(ALL_ESTANCIAS) + names,
+            estancia = selected,
+            onEstanciaChange = { estancia = it },
+            period = period,
+            onPeriodChange = { period = it },
+            kind = kind,
+            onKindChange = { kind = it },
+            onBack = onBack,
+            onEventClick = onEventClick,
+            onReportsClick = onReportsClick,
+        )
+    }
 }
 
 // Nuevo responsable (sin barra inferior): formulario y código de invitación.
 internal fun NavGraphBuilder.nuevoResponsableRoutes(navController: NavHostController) {
     pushComposable(SonrisasRoutes.NEW_RESPONSABLE) { entry ->
+        val scope = rememberCoroutineScope()
+        var daycares by remember { mutableStateOf(emptyList<Pair<String, String>>()) } // id a nombre
+        var isSaving by remember { mutableStateOf(false) }
+        var errorMessage by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(Unit) {
+            DireccionRepository.daycares()
+                .onSuccess { list ->
+                    daycares = list.items.map { it.id to it.name.displayName() }.sortedBy { it.second }
+                }
+                .onFailure { errorMessage = it.message ?: "No se pudieron cargar las estancias" }
+        }
         NewResponsableScreen(
-            estanciaOptions = MockData.estancias.map { it.name },
+            estanciaOptions = daycares.map { it.second },
+            startDate = spanishDate(LocalDate.now()),
+            isSaving = isSaving,
+            errorMessage = errorMessage,
             onBack = { entry.ifResumed { navController.popBackStack() } },
-            onSaveClick = { name, estancia ->
-                entry.ifResumed { navController.navigate(SonrisasRoutes.responsableInvite(name, estancia)) }
+            onSaveClick = onSave@{ name, estancia ->
+                val daycareId = daycares.firstOrNull { it.second == estancia }?.first ?: return@onSave
+                isSaving = true
+                errorMessage = null
+                scope.launch {
+                    DireccionRepository.inviteResponsable(daycareId, name)
+                        .onSuccess { code ->
+                            entry.ifResumed {
+                                navController.navigate(SonrisasRoutes.responsableInvite(name, estancia, code))
+                            }
+                        }
+                        .onFailure { errorMessage = it.message ?: "No se pudo generar el código" }
+                    isSaving = false
+                }
             },
         )
     }
@@ -370,6 +577,10 @@ internal fun NavGraphBuilder.nuevoResponsableRoutes(navController: NavHostContro
                 type = NavType.StringType
                 defaultValue = ""
             },
+            navArgument(SonrisasRoutes.RESPONSABLE_CODE_ARG) {
+                type = NavType.StringType
+                defaultValue = ""
+            },
         ),
     ) { entry ->
         val name = entry.arguments?.getString(SonrisasRoutes.RESPONSABLE_NAME_ARG).orEmpty()
@@ -377,7 +588,8 @@ internal fun NavGraphBuilder.nuevoResponsableRoutes(navController: NavHostContro
         InviteCodeScreen(
             recipientName = name,
             recipientDetail = "Responsable · $estancia",
-            code = MockData.RESPONSABLE_INVITE_CODE,
+            code = entry.arguments?.getString(SonrisasRoutes.RESPONSABLE_CODE_ARG).orEmpty(),
+            validity = "Un solo uso · vence en 3 días",
             onBack = {
                 entry.ifResumed { navController.popBackStack(SonrisasTab.Inicio.route, inclusive = false) }
             },
@@ -393,74 +605,33 @@ internal fun NavGraphBuilder.direccionProfileRoutes(navController: NavHostContro
     ) {
         composable(SonrisasRoutes.DIRECCION_PROFILE) { entry ->
             val scope = rememberCoroutineScope()
-            DireccionProfileScreen(
-                profile = MockData.direccionProfile,
-                onTransferClick = {
-                    entry.ifResumed { navController.navigate(SonrisasRoutes.DIRECCION_TRANSFER) }
-                },
-                onLogoutClick = {
-                    scope.launch {
-                        AuthRepository.logout()
-                        navController.signOut()
-                    }
-                },
-            )
-        }
-
-        pushComposable(SonrisasRoutes.DIRECCION_TRANSFER) { entry ->
-            TransferAccountDestination(
-                onBack = { entry.ifResumed { navController.popBackStack() } },
-                onFinished = { navController.signOut() },
-            )
-        }
-    }
-}
-
-@Composable
-private fun TransferAccountDestination(
-    onBack: () -> Unit,
-    onFinished: () -> Unit,
-) {
-    var step by rememberSaveable { mutableStateOf(TransferStep.Details) }
-    var newName by rememberSaveable { mutableStateOf("") }
-    var newEmail by rememberSaveable { mutableStateOf("") }
-    // La contraseña y el código no se guardan en el estado restaurable a propósito.
-    var password by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-
-    val canContinue = when (step) {
-        TransferStep.Details -> newName.isNotBlank() && newEmail.contains("@")
-        TransferStep.Verify -> password.isNotBlank() && code.length == TRANSFER_CODE_LENGTH
-        TransferStep.Done -> true
-    }
-
-    TransferAccountScreen(
-        step = step,
-        newName = newName,
-        onNewNameChange = { newName = it },
-        newEmail = newEmail,
-        onNewEmailChange = { newEmail = it },
-        password = password,
-        onPasswordChange = { password = it },
-        code = code,
-        onCodeChange = { value -> code = value.filter(Char::isDigit).take(TRANSFER_CODE_LENGTH) },
-        canContinue = canContinue,
-        onContinue = {
-            when (step) {
-                TransferStep.Details -> step = TransferStep.Verify
-                TransferStep.Verify -> step = TransferStep.Done
-                TransferStep.Done -> onFinished()
+            // Nombre y correo salen del perfil guardado al iniciar sesión (no hace falta otra llamada).
+            var user by remember { mutableStateOf<CachedUser?>(null) }
+            var totalEstancias by remember { mutableStateOf<Int?>(null) }
+            LaunchedEffect(Unit) {
+                user = UserPreferencesRepository.currentUser()
+                // Si falla la red, el perfil se muestra igual sin el número.
+                DireccionRepository.daycares().onSuccess { totalEstancias = it.total }
             }
-        },
-        onBack = {
-            if (step == TransferStep.Verify) step = TransferStep.Details else onBack()
-        },
-    )
-}
 
-// para volver a login y cerrar sesion
-private fun NavHostController.signOut() {
-    navigate(SonrisasRoutes.ACCESS_GRAPH) {
-        popUpTo(SonrisasRoutes.MAIN_GRAPH) { inclusive = true }
+            user?.let { current ->
+                DireccionProfileScreen(
+                    profile = DireccionProfile(
+                        fullName = "${current.name} ${current.lastname}",
+                        email = current.email,
+                        scope = totalEstancias?.let { "Todas las estancias ($it)" } ?: "Todas las estancias",
+                    ),
+                    onPrivacyNoticeClick = {
+                        entry.ifResumed { navController.navigate(SonrisasRoutes.PRIVACY_NOTICE) }
+                    },
+                    onLogoutClick = {
+                        scope.launch {
+                            AuthRepository.logout()
+                            navController.goToLogin()
+                        }
+                    },
+                )
+            }
+        }
     }
 }

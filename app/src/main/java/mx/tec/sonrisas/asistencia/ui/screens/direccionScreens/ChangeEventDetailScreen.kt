@@ -174,12 +174,11 @@ private fun ChangeEventDetailPreview() {
     SonrisasAsistenciasTheme {
         ChangeEventDetailScreen(
             event = ChangeEvent(
-                id = 1,
+                id = "1",
                 kind = ChangeKind.Correction,
                 description = "Elena Ruiz corrigió la salida de Carmen López",
                 estancia = "Arcoíris",
                 time = "hoy 9:14",
-                daysAgo = 0,
                 actor = "Elena Ruiz",
                 oldValue = "Salida: sin registro",
                 newValue = "Salida: 15:00",
@@ -190,20 +189,18 @@ private fun ChangeEventDetailPreview() {
     }
 }
 
-@Preview(name = "Detalle · acceso", showBackground = true, widthDp = 360, heightDp = 700)
+@Preview(name = "Detalle · traslado", showBackground = true, widthDp = 360, heightDp = 700)
 @Composable
-private fun ChangeEventAccessPreview() {
+private fun ChangeEventTransferPreview() {
     SonrisasAsistenciasTheme {
         ChangeEventDetailScreen(
             event = ChangeEvent(
-                id = 8,
-                kind = ChangeKind.Access,
-                description = "Patricia Gómez inició sesión",
-                estancia = null,
+                id = "8",
+                kind = ChangeKind.Transfer,
+                description = "Traslado de Ana Torres",
+                estancia = "Arcoíris",
                 time = "hoy 7:30",
-                daysAgo = 0,
                 actor = "Patricia Gómez",
-                device = "Pixel 7 · Monterrey, N.L.",
             ),
             onBack = {},
         )

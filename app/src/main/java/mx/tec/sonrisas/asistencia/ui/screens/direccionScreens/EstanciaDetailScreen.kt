@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.collections.forEachIndexed
+import kotlin.collections.lastIndex
 import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
 import mx.tec.sonrisas.asistencia.ui.components.CoverageLevel
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasAvatar
@@ -47,6 +49,7 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatusChip
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
 import mx.tec.sonrisas.asistencia.ui.components.coverageLevel
+import mx.tec.sonrisas.asistencia.ui.components.formatCount
 import mx.tec.sonrisas.asistencia.ui.theme.AccentGreen
 import mx.tec.sonrisas.asistencia.ui.theme.AccentOrange
 import mx.tec.sonrisas.asistencia.ui.theme.AccentRed
@@ -66,15 +69,16 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceLilac
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
 
-data class EstanciaAreaCoverage(val area: String, val present: Int, val expected: Int) {
-    val level: CoverageLevel
-        get() = coverageLevel(present, expected)
-}
-
+data class EstanciaAreaCoverage(
+    val area: String,
+    val present: Int,
+    val expected: Int,
+    val level: CoverageLevel = coverageLevel(present, expected),
+)
 data class MonthMetric(val value: String, val label: String)
 
 data class EstanciaPerson(
-    val id: Int,
+    val id: String,
     val name: String,
     val area: String,
     val clockIn: String?,
@@ -82,7 +86,7 @@ data class EstanciaPerson(
 )
 
 data class EstanciaDetail(
-    val id: Int,
+    val id: String,
     val name: String,
     val present: Int,
     val total: Int,
@@ -94,9 +98,9 @@ data class EstanciaDetail(
     val people: List<EstanciaPerson>,
 )
 
-// Datos de muestra (previews y MockData). Cuando haya backend se reemplaza por la respuesta real.
+// Datos de muestra para los previews.
 val SampleEstanciaDetail = EstanciaDetail(
-    id = 3,
+    id = "3",
     name = "Los Girasoles",
     present = 14,
     total = 18,
@@ -115,11 +119,11 @@ val SampleEstanciaDetail = EstanciaDetail(
         MonthMetric("9%", "Ausentismo"),
     ),
     people = listOf(
-        EstanciaPerson(1, "Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
-        EstanciaPerson(2, "Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay),
-        EstanciaPerson(3, "María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay),
-        EstanciaPerson(4, "Sofía Ramírez", "Maternales", null, AttendanceStatus.Absent),
-        EstanciaPerson(5, "Carmen López", "Apoyo", "6:58", AttendanceStatus.OnTime),
+        EstanciaPerson("1", "Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
+        EstanciaPerson("2", "Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay),
+        EstanciaPerson("3", "María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay),
+        EstanciaPerson("4", "Sofía Ramírez", "Maternales", null, AttendanceStatus.Absent),
+        EstanciaPerson("5", "Carmen López", "Apoyo", "6:58", AttendanceStatus.OnTime),
     ),
 )
 
@@ -147,7 +151,7 @@ fun EstanciaDetailScreen(
     estancia: EstanciaDetail,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onPersonClick: (Int) -> Unit = {},
+    onPersonClick: (String) -> Unit = {},
     onViewReportsClick: () -> Unit = {},
     onViewHistoryClick: () -> Unit = {},
 ) {
@@ -170,15 +174,24 @@ fun EstanciaDetailScreen(
             AttendanceIsland(estancia = estancia)
 
             Spacer(Modifier.height(Spacing.xxl))
-            SectionTitle(text = "Cobertura por área")
+            SectionTitle(text = "Cobertura por área hoy")
             Spacer(Modifier.height(Spacing.sm))
             CoverageCard(areas = estancia.areas)
 
             Spacer(Modifier.height(Spacing.xxl))
-            SectionTitle(text = "Personal")
+            SectionTitle(text = "Personal con turno hoy")
             Spacer(Modifier.height(Spacing.sm))
-            SonrisasListCard(items = estancia.people) { person ->
-                PersonRow(person = person, onClick = { onPersonClick(person.id) })
+            if (estancia.people.isEmpty()) {
+                Text(
+                    text = "Nadie tiene turno hoy en esta estancia.",
+                    style = SonrisasTextStyle.Body,
+                    color = InkSoft,
+                    modifier = Modifier.padding(horizontal = Spacing.xs),
+                )
+            } else {
+                SonrisasListCard(items = estancia.people) { person ->
+                    PersonRow(person = person, onClick = { onPersonClick(person.id) })
+                }
             }
 
             Spacer(Modifier.height(Spacing.xxl))
@@ -222,7 +235,7 @@ private fun AttendanceIsland(estancia: EstanciaDetail) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "${estancia.present} de ${estancia.total} presentes",
+                text = "${formatCount(estancia.present)} de ${formatCount(estancia.total)} presentes hoy",
                 style = SonrisasTextStyle.Display,
                 color = SurfaceWhite,
                 modifier = Modifier.weight(1f),

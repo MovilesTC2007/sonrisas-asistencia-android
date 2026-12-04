@@ -309,7 +309,6 @@ private val sampleHistory = listOf(
     RequestHistoryItem("Falta · 10 ago", RequestStatus.Rejected),
 )
 
-// s¿los previews los deje con rememberSaveable para la idea de la navegacion mas adelante
 @Preview(name = "Solicitudes · permiso", showBackground = true, widthDp = 360, heightDp = 900)
 @Composable
 private fun RequestsPermissionPreview() {

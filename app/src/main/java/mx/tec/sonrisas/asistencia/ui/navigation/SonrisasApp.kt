@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,23 +36,19 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import java.time.LocalDate
 import kotlinx.coroutines.launch
-import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.EmployeeRequestRepository
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
+import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasBottomBar
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
-import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceConfirmationScreen
-import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.AttendanceScreen
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.MyAttendanceScreen
+import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestHistoryItem
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestType
 import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.RequestsScreen
-import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.ShiftStatus
-import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.CreateAccountScreen
-import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LocationRequestScreen
-import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LoginScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.DetailStaffScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerHomeScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RegisterStaffScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableHomeScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffScreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
@@ -64,26 +61,24 @@ fun SonrisasApp(
     role: UserRole,
     modifier: Modifier = Modifier,
     startAtLogin: Boolean = true,
+    startAtWelcome: Boolean = false,
     navController: NavHostController = rememberNavController(),
     // Indica al llamador (MainActivity) que el rol vino del login
     onRoleResolved: (UserRole) -> Unit = {},
 ) {
-    // los siguientes comandos son para navegacion continua y actualizacion del Scaffold a tiempo real no fake yo no lo descargo porque ya lo tengo
     val backStackEntry by navController.currentBackStackEntryAsState()
 
     val sessionExpired by TokenStore.sessionExpired.collectAsState()
     val showSessionExpiredToast = rememberSonrisasToast("Tu sesión expiró, inicia sesión de nuevo")
     LaunchedEffect(sessionExpired) {
         if (sessionExpired) {
-            navController.navigate(SonrisasRoutes.ACCESS_GRAPH) {
-                popUpTo(SonrisasRoutes.MAIN_GRAPH) { inclusive = true }
-            }
+            navController.goToLogin()
             showSessionExpiredToast()
             TokenStore.consumeSessionExpired()
         }
     }
 
-    // corroboracion de rol para su pantalla
+    // Pestañas del rol; lastTab mantiene marcada la ultima mientras se ve una pantalla sin barra.
     val tabs = role.tabs
     val currentTab = tabs.firstOrNull { tab ->
         backStackEntry?.destination?.hierarchy?.any { it.route == tab.route } == true
@@ -100,7 +95,6 @@ fun SonrisasApp(
         modifier = modifier,
         containerColor = BgCream,
         bottomBar = {
-            // animacion de entrada al cambio de pantalla, igual y la quito para mejorarla
             AnimatedVisibility(
                 visible = showBottomBar,
                 enter = expandVertically(tween(NAV_ANIM_MS), expandFrom = Alignment.Top) +
@@ -125,6 +119,7 @@ fun SonrisasApp(
             navController = navController,
             role = role,
             startAtLogin = startAtLogin,
+            startAtWelcome = startAtWelcome,
             onRoleResolved = onRoleResolved,
             modifier = Modifier
                 .padding(innerPadding)
@@ -133,12 +128,13 @@ fun SonrisasApp(
     }
 }
 
-// MAPA DE RUTAS: Cambiar cuando agreguemos las nuevas pantallas faltantes
+// Grafo de acceso (sin sesion), grafo principal (con sesion) y el aviso de privacidad, que usan ambos.
 @Composable
 private fun SonrisasNavHost(
     navController: NavHostController,
     role: UserRole,
     startAtLogin: Boolean,
+    startAtWelcome: Boolean,
     onRoleResolved: (UserRole) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -149,89 +145,24 @@ private fun SonrisasNavHost(
         enterTransition = { fadeIn(tween(FADE_MS)) },
         exitTransition = { fadeOut(tween(FADE_MS)) },
     ) {
-        accessGraph(navController = navController, role = role, onRoleResolved = onRoleResolved)
+        accessGraph(navController = navController, startAtWelcome = startAtWelcome, onRoleResolved = onRoleResolved)
         mainGraph(navController = navController, role = role)
+        privacyNoticeRoute(navController)
     }
 }
 
-private fun NavGraphBuilder.accessGraph(
-    navController: NavHostController,
-    role: UserRole,
-    onRoleResolved: (UserRole) -> Unit,
-) {
-    navigation(startDestination = SonrisasRoutes.LOGIN, route = SonrisasRoutes.ACCESS_GRAPH) {
-        composable(SonrisasRoutes.LOGIN) { entry ->
-            val scope = rememberCoroutineScope()
-            var isLoading by rememberSaveable { mutableStateOf(false) }
-            var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-
-            LoginScreen(
-                isLoading = isLoading,
-                errorMessage = errorMessage,
-                onLogin = onLogin@{ email, password ->
-                    if (isLoading) return@onLogin
-                    isLoading = true
-                    errorMessage = null
-                    scope.launch {
-                        AuthRepository.login(email, password)
-                            .onSuccess { signedInRole ->
-                                isLoading = false
-                                onRoleResolved(signedInRole)
-                                entry.ifResumed { navController.onSignedIn(signedInRole) }
-                            }
-                            .onFailure { error ->
-                                isLoading = false
-                                errorMessage = error.message ?: "No se pudo iniciar sesión"
-                            }
-                    }
-                },
-                onInviteCode = { entry.ifResumed { navController.navigate(SonrisasRoutes.CREATE_ACCOUNT) } },
-            )
-        }
-        pushComposable(SonrisasRoutes.CREATE_ACCOUNT) { entry ->
-            CreateAccountScreen(
-                onBack = { entry.ifResumed { navController.popBackStack() } },
-                onActivate = { _, _, _, _ -> entry.ifResumed { navController.onSignedIn(role) } },
-            )
-        }
-        pushComposable(SonrisasRoutes.LOCATION_PERMISSION) { entry ->
-            LocationRequestScreen(
-                onBack = { entry.ifResumed { navController.popBackStack() } },
-                onAllowLocation = {
-                    entry.ifResumed {
-                        navController.enterMainGraph()
-                    }
-                },
-            )
-        }
-    }
-}
-
-// REGISTRO DE LAS RUTAS ASIGNADAS POR ROL
+// Pestañas y pantallas del grafo principal; el contenido de cada pestaña depende del rol.
 private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: UserRole) {
     navigation(startDestination = SonrisasTab.Inicio.route, route = SonrisasRoutes.MAIN_GRAPH) {
         composable(SonrisasTab.Inicio.route) { entry ->
             when (role) {
-                UserRole.Empleado -> AttendanceScreen(
-                    userName = MockData.EMPLOYEE_NAME,
-                    shiftSchedule = MockData.SHIFT_SCHEDULE,
-                    shiftRole = MockData.SHIFT_ROLE,
-                    shiftStatus = ShiftStatus.NotClockedIn,
-                    recentRecords = MockData.recentRecords,
-                    isOnline = MockData.IS_ONLINE,
-                    pendingRecordsCount = MockData.PENDING_RECORDS,
-                    onClockActionClick = {
-                        entry.ifResumed { navController.navigate(SonrisasRoutes.ATTENDANCE_CONFIRMATION) }
-                    },
+                UserRole.Empleado -> EmpleadoHomeDestination(
+                    navController = navController,
+                    entry = entry,
+                    attendanceRepository = remember { AttendanceRepository() },
                 )
 
-                UserRole.Responsable -> ManagerHomeScreen(
-                    managerName = MockData.MANAGER_NAME,
-                    presentCount = MockData.PRESENT_COUNT,
-                    delayedCount = MockData.DELAYED_COUNT,
-                    absentCount = MockData.ABSENT_COUNT,
-                    coverage = MockData.areaCoverage,
-                    pendingRequestsCount = MockData.PENDING_REQUESTS,
+                UserRole.Responsable -> ResponsableHomeScreen(
                     onIncidenceClick = {
                         entry.ifResumed { navController.navigate(ManagementRoutes.INCIDENCE_LIST) }
                     },
@@ -261,8 +192,9 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
                 onStaffClick = { staffId ->
                     entry.ifResumed { navController.navigate(SonrisasRoutes.staffDetail(staffId)) }
                 },
+                // El codigo se genera al dar de alta a la persona (POST /invitations).
                 onGenerateInviteCode = {
-                    entry.ifResumed { navController.navigate(ManagementRoutes.INVITE_CODE) }
+                    entry.ifResumed { navController.navigate(ManagementRoutes.NEW_STAFF) }
                 },
                 onAddStaff = { entry.ifResumed { navController.navigate(ManagementRoutes.NEW_STAFF) } },
             )
@@ -283,6 +215,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
         direccionProfileRoutes(navController)
         nuevoResponsableRoutes(navController)
         responsableRoutes(navController)
+        empleadoRoutes(navController)
 
         if (role != UserRole.Direccion) {
             composable(SonrisasTab.Perfil.route) {
@@ -293,33 +226,23 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
             }
         }
 
-        pushComposable(SonrisasRoutes.ATTENDANCE_CONFIRMATION) { entry ->
-            AttendanceConfirmationScreen(
-                onBackToHome = {
-                    entry.ifResumed {
-                        navController.popBackStack(SonrisasTab.Inicio.route, inclusive = false)
-                    }
-                },
-            )
-        }
-
         pushComposable(SonrisasRoutes.REGISTER_STAFF) { entry ->
-            RegisterStaffScreen(
-                onBack = { entry.ifResumed { navController.popBackStack() } },
-                // PARA Mockup
-                onRegisterEntry = { _ -> entry.ifResumed { navController.popBackStack() } },
-            )
+            RegisterStaffDestination(onBack = { entry.ifResumed { navController.popBackStack() } })
         }
         pushComposable(
             route = SonrisasRoutes.STAFF_DETAIL,
-            arguments = listOf(navArgument(SonrisasRoutes.STAFF_ID_ARG) { type = NavType.IntType }),
+            arguments = listOf(navArgument(SonrisasRoutes.STAFF_ID_ARG) { type = NavType.StringType }),
         ) { entry ->
+            val staffId = entry.arguments?.getString(SonrisasRoutes.STAFF_ID_ARG).orEmpty()
             DetailStaffScreen(
+                staffId = staffId,
                 onBack = { entry.ifResumed { navController.popBackStack() } },
-                onEdit = { entry.ifResumed { navController.navigate(ManagementRoutes.ASSIGN_SHIFT) } },
-                onTransfer = { entry.ifResumed { navController.navigate(ManagementRoutes.TRANSFER_STAFF) } },
-                onDeactivate = { entry.ifResumed { navController.navigate(ManagementRoutes.DEACTIVATE) } },
-                onCorrectRecord = { entry.ifResumed { navController.navigate(ManagementRoutes.CORRECT_RECORD) } },
+                onEdit = { entry.ifResumed { navController.navigate(ManagementRoutes.assignShift(staffId)) } },
+                onTransfer = { entry.ifResumed { navController.navigate(ManagementRoutes.transferStaff(staffId)) } },
+                onDeactivate = { entry.ifResumed { navController.navigate(ManagementRoutes.deactivate(staffId)) } },
+                onCorrectRecord = {
+                    entry.ifResumed { navController.navigate(ManagementRoutes.correctRecord(staffId)) }
+                },
             )
         }
     }
@@ -327,42 +250,52 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, role: Us
 
 @Composable
 private fun EmployeeRequestsDestination() {
+    val scope = rememberCoroutineScope()
+    val showSent = rememberSonrisasToast("Solicitud enviada")
+    val showError = rememberSonrisasToast("No se pudo enviar la solicitud")
     var selectedType by rememberSaveable { mutableStateOf(RequestType.Permission) }
     var reason by rememberSaveable { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(emptyList<RequestHistoryItem>()) }
+    var retryKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(retryKey) {
+        EmployeeRequestRepository.myRequests().onSuccess { history = it }
+    }
 
     RequestsScreen(
         selectedType = selectedType,
-        dateText = MockData.REQUEST_DATE,
+        dateText = spanishDate(LocalDate.now()),
         reason = reason,
-        history = MockData.requestHistory,
+        history = history,
         onTypeSelected = { selectedType = it },
         onReasonChange = { reason = it },
-        // Mockup
-        onSendClick = { reason = "" },
+        onSendClick = {
+            if (!isSending) {
+                isSending = true
+                scope.launch {
+                    EmployeeRequestRepository.submitRequest(selectedType, reason)
+                        .onSuccess {
+                            reason = ""
+                            showSent()
+                            retryKey++
+                        }
+                        .onFailure { showError() }
+                    isSending = false
+                }
+            }
+        },
     )
 }
 
-// SECCION DE MANEJO DE PESTAÑAS
-// OBTENIDO DE: https://developer.android.com/guide/navigation/backstack/multi-back-stacks?hl=es-419
+// Cambio de pestaña conservando la pila de cada una:
+// https://developer.android.com/guide/navigation/backstack/multi-back-stacks
 // El botón "atrás" desde cualquier pestaña regresa a Inicio y desde Inicio sale de la app.
 internal fun NavHostController.navigateToTab(tab: SonrisasTab) {
     navigate(tab.route) {
         popUpTo(SonrisasTab.Inicio.route) { saveState = true }
         launchSingleTop = true
         restoreState = true
-    }
-}
-
-private fun NavHostController.onSignedIn(role: UserRole) {
-    when (role) {
-        UserRole.Empleado -> navigate(SonrisasRoutes.LOCATION_PERMISSION)
-        UserRole.Responsable, UserRole.Direccion -> enterMainGraph()
-    }
-}
-
-private fun NavHostController.enterMainGraph() {
-    navigate(SonrisasRoutes.MAIN_GRAPH) {
-        popUpTo(SonrisasRoutes.ACCESS_GRAPH) { inclusive = true }
     }
 }
 
@@ -393,7 +326,7 @@ internal fun NavGraphBuilder.pushComposable(
     )
 }
 
-// CASOS DE ROLES DE CANELA
+// Vista previa de la app con cada rol.
 
 @Preview(name = "App · Empleado", showBackground = true, widthDp = 360, heightDp = 800)
 @Composable

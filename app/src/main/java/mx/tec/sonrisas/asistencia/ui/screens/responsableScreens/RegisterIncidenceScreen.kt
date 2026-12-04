@@ -38,7 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
+import mx.tec.sonrisas.asistencia.ui.components.DelayThresholds
 import mx.tec.sonrisas.asistencia.ui.components.LocationIssue
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasAvatar
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasFilterChip
@@ -63,13 +63,11 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceLilac
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
 
-enum class IncidenceType(val label: String) {
-    Absence("Falta"),
-    Delay("Retardo"),
-    Incident("Incidencia"),
+enum class IncidenceType(val label: String, val apiValue: String) {
+    Absence("Falta", "absence"),
+    Delay("Retardo", "delay"),
+    Incident("Incidencia", "incident"),
 }
-
-private val severityRanges = listOf("0–4 tolerancia", "5–14", "15–29", "30+ falta")
 
 private const val PREVIEW_PERSON_NAME = "Rosa Pérez García"
 private const val PREVIEW_PERSON_DETAIL = "Auxiliar · Lactantes · jueves 8 oct"
@@ -97,6 +95,8 @@ fun RegisterIncidenceScreen(
     incidentCategories: List<String> = emptyList(),
     selectedIncidentCategory: String? = null,
     onIncidentCategorySelected: (String) -> Unit = {},
+    // Tolerancias de la estancia (RF-06): definen en que rango cae el retardo.
+    thresholds: DelayThresholds = DelayThresholds.Default,
 ) {
     val showSavedToast = rememberSonrisasToast()
     Column(
@@ -152,7 +152,7 @@ fun RegisterIncidenceScreen(
                 }
             }
             Spacer(Modifier.height(Spacing.lg))
-            DelaySeverityCard(minutesLate = minutesLate)
+            DelaySeverityCard(minutesLate = minutesLate, thresholds = thresholds)
         }
         if (selectedType == IncidenceType.Incident && incidentCategories.isNotEmpty()) {
             Spacer(Modifier.height(Spacing.lg))
@@ -276,19 +276,21 @@ private fun FieldBox(
     )
 }
 
-private fun statusForDelay(minutes: Int): AttendanceStatus = when {
-    minutes <= 4 -> AttendanceStatus.OnTime
-    minutes <= 14 -> AttendanceStatus.MinorDelay
-    minutes <= 29 -> AttendanceStatus.MajorDelay
-    else -> AttendanceStatus.Absent
-}
-
 @Composable
 private fun DelaySeverityCard(
     minutesLate: Int,
+    thresholds: DelayThresholds,
     modifier: Modifier = Modifier,
 ) {
-    val currentStatus = statusForDelay(minutesLate)
+    val currentStatus = thresholds.statusFor(minutesLate)
+    val labels = thresholds.rangeLabels()
+        .mapIndexed { index, range ->
+            when (index) {
+                0 -> "$range tolerancia"
+                DelayThresholds.States.lastIndex -> "$range falta"
+                else -> range
+            }
+        }
 
     Column(
         modifier = modifier
@@ -323,7 +325,7 @@ private fun DelaySeverityCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            AttendanceStatus.entries.forEach { status ->
+            DelayThresholds.States.forEach { status ->
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -338,7 +340,7 @@ private fun DelaySeverityCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            severityRanges.forEach { range ->
+            labels.forEach { range ->
                 Text(
                     text = range,
                     style = SonrisasTextStyle.Caption.copy(fontSize = 11.sp),

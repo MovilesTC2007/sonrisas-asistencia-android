@@ -41,7 +41,7 @@ fun SonrisasStatCard(
             .semantics(mergeDescendants = true) {},
     ) {
         Text(
-            text = value.toString(),
+            text = formatCount(value),
             style = SonrisasTextStyle.Stat,
             color = valueColor,
         )

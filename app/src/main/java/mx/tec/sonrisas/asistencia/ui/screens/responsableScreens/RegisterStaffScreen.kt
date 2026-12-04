@@ -50,20 +50,20 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
 
-private data class StaffMember(
-    val id: Int,
+data class StaffMember(
+    val id: String,
     val name: String,
     val role: String,
     val room: String,
 )
 
 private val SampleStaff = listOf(
-    StaffMember(1, "Ana Martínez López", "Maestra", "Lactantes"),
-    StaffMember(2, "Lucía Hernández Ruiz", "Maestra", "Lactantes"),
-    StaffMember(3, "Rosa Pérez García", "Auxiliar", "Lactantes"),
-    StaffMember(4, "María Torres Díaz", "Maestra", "Maternales"),
-    StaffMember(5, "Sofía Ramírez Cruz", "Auxiliar", "Maternales"),
-    StaffMember(6, "Carmen López Vega", "Cocinera", "Apoyo"),
+    StaffMember("1", "Ana Martínez López", "Maestra", "Lactantes"),
+    StaffMember("2", "Lucía Hernández Ruiz", "Maestra", "Lactantes"),
+    StaffMember("3", "Rosa Pérez García", "Auxiliar", "Lactantes"),
+    StaffMember("4", "María Torres Díaz", "Maestra", "Maternales"),
+    StaffMember("5", "Sofía Ramírez Cruz", "Auxiliar", "Maternales"),
+    StaffMember("6", "Carmen López Vega", "Cocinera", "Apoyo"),
 )
 
 private val CheckboxVisualSize = 24.dp
@@ -71,17 +71,18 @@ private val CheckboxVisualSize = 24.dp
 @Composable
 fun RegisterStaffScreen(
     modifier: Modifier = Modifier,
-    initialSelectedCount: Int = SampleStaff.size,
+    staff: List<StaffMember> = SampleStaff,
+    initialSelectedIds: Set<String> = emptySet(),
     locationIssue: LocationIssue? = null,
     onBack: () -> Unit = {},
-    onRegisterEntry: (selectedIds: Set<Int>) -> Unit = {},
+    onRegisterEntry: (selectedIds: Set<String>) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedIds by rememberSaveable {
-        mutableStateOf<Set<Int>>(SampleStaff.take(initialSelectedCount).map { it.id }.toSet())
+    var selectedIds by rememberSaveable(staff) {
+        mutableStateOf(initialSelectedIds)
     }
 
-    val total = SampleStaff.size
+    val total = staff.size
     val count = selectedIds.size
     val selectAllState = when (count) {
         0 -> ToggleableState.Off
@@ -122,13 +123,13 @@ fun RegisterStaffScreen(
                 count = count,
                 total = total,
                 onClick = {
-                    selectedIds = if (count == total) emptySet() else SampleStaff.map { it.id }.toSet()
+                    selectedIds = if (count == total) emptySet() else staff.map { it.id }.toSet()
                 },
             )
 
             Spacer(Modifier.height(Spacing.sm))
             StaffListCard(
-                staff = SampleStaff,
+                staff = staff,
                 selectedIds = selectedIds,
                 onToggle = { id ->
                     selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
@@ -187,8 +188,8 @@ private fun SelectAllRow(
 @Composable
 private fun StaffListCard(
     staff: List<StaffMember>,
-    selectedIds: Set<Int>,
-    onToggle: (Int) -> Unit,
+    selectedIds: Set<String>,
+    onToggle: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -260,7 +261,7 @@ private fun RegisterStaffAllPreview() {
 @Composable
 private fun RegisterStaffPartialPreview() {
     SonrisasAsistenciasTheme {
-        RegisterStaffScreen(initialSelectedCount = 3)
+        RegisterStaffScreen(initialSelectedIds = SampleStaff.take(3).map { it.id }.toSet())
     }
 }
 
@@ -268,7 +269,7 @@ private fun RegisterStaffPartialPreview() {
 @Composable
 private fun RegisterStaffNonePreview() {
     SonrisasAsistenciasTheme {
-        RegisterStaffScreen(initialSelectedCount = 0)
+        RegisterStaffScreen(initialSelectedIds = emptySet())
     }
 }
 
@@ -277,7 +278,7 @@ private fun RegisterStaffNonePreview() {
 private fun RegisterStaffLocationPreview() {
     SonrisasAsistenciasTheme {
         RegisterStaffScreen(
-            initialSelectedCount = 3,
+            initialSelectedIds = SampleStaff.take(3).map { it.id }.toSet(),
             locationIssue = LocationIssue.Imprecise,
         )
     }

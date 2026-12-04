@@ -2,6 +2,7 @@ package mx.tec.sonrisas.asistencia.ui.screens.responsableScreens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,12 +18,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,7 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import mx.tec.sonrisas.asistencia.data.StaffDirectoryEntry
+import mx.tec.sonrisas.asistencia.data.StaffRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasAddButton
+import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasSearchField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTextLink
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
@@ -47,33 +56,32 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
-
-private data class StaffEntry(
-    val id: Int,
-    val name: String,
-    val role: String,
-    val area: String,
-)
-
-private val StaffDirectory = listOf(
-    StaffEntry(1, "Ana Martínez López", "Maestra", "Lactantes"),
-    StaffEntry(2, "Lucía Hernández Ruiz", "Maestra", "Lactantes"),
-    StaffEntry(3, "Rosa Pérez García", "Auxiliar", "Lactantes"),
-    StaffEntry(4, "María Torres Díaz", "Maestra", "Maternales"),
-    StaffEntry(5, "Sofía Ramírez Cruz", "Auxiliar", "Maternales"),
-    StaffEntry(6, "Carmen López Vega", "Cocinera", "Apoyo"),
-    StaffEntry(7, "Julia Morales Soto", "Limpieza", "Apoyo"),
-)
-
-// mismo caso para los parametros agregando el onStaffClick
 @Composable
 fun StaffScreen(
     modifier: Modifier = Modifier,
-    onStaffClick: (staffId: Int) -> Unit = {},
+    onStaffClick: (staffId: String) -> Unit = {},
     onGenerateInviteCode: () -> Unit = {},
     onAddStaff: () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var retryKey by rememberSaveable { mutableIntStateOf(0) }
+    var staff by remember { mutableStateOf<List<StaffDirectoryEntry>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(retryKey) {
+        isLoading = true
+        errorMessage = null
+        StaffRepository.getDirectory()
+            .onSuccess { staff = it }
+            .onFailure { errorMessage = it.message ?: "No se pudo cargar el personal." }
+        isLoading = false
+    }
+
+    val filteredStaff = staff.filter {
+        it.name.contains(query, ignoreCase = true) ||
+            it.position.contains(query, ignoreCase = true)
+    }
 
     Column(
         modifier = modifier
@@ -98,7 +106,28 @@ fun StaffScreen(
             )
 
             Spacer(Modifier.height(Spacing.lg))
-            StaffDirectoryCard(staff = StaffDirectory, onStaffClick = onStaffClick)
+            when {
+                isLoading -> Box(
+                    modifier = Modifier.fillMaxWidth().padding(Spacing.xxl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+                errorMessage != null -> Column {
+                    SonrisasNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        message = errorMessage.orEmpty(),
+                    )
+                    SonrisasTextLink(text = "Reintentar", onClick = { retryKey++ })
+                }
+                filteredStaff.isEmpty() -> Text(
+                    text = if (staff.isEmpty()) "No hay personal registrado." else "No hay coincidencias.",
+                    style = SonrisasTextStyle.Body,
+                    color = InkSoft,
+                    modifier = Modifier.padding(Spacing.lg),
+                )
+                else -> StaffDirectoryCard(staff = filteredStaff, onStaffClick = onStaffClick)
+            }
             Spacer(Modifier.height(Spacing.lg))
         }
 
@@ -112,12 +141,11 @@ fun StaffScreen(
                 bottom = Spacing.lg,
             ),
         )
-        // se quita barra
     }
 }
 
 @Composable
-private fun StaffDirectoryCard(staff: List<StaffEntry>, onStaffClick: (Int) -> Unit) {
+private fun StaffDirectoryCard(staff: List<StaffDirectoryEntry>, onStaffClick: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -125,7 +153,7 @@ private fun StaffDirectoryCard(staff: List<StaffEntry>, onStaffClick: (Int) -> U
             .background(SurfaceWhite),
     ) {
         staff.forEachIndexed { index, entry ->
-            StaffDirectoryRow(entry = entry, onClick = { onStaffClick(entry.id) })
+            StaffDirectoryRow(entry = entry, onClick = { onStaffClick(entry.userId) })
             if (index < staff.lastIndex) {
                 HorizontalDivider(
                     color = LineColor,
@@ -137,7 +165,7 @@ private fun StaffDirectoryCard(staff: List<StaffEntry>, onStaffClick: (Int) -> U
 }
 
 @Composable
-private fun StaffDirectoryRow(entry: StaffEntry, onClick: () -> Unit) {
+private fun StaffDirectoryRow(entry: StaffDirectoryEntry, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -156,7 +184,7 @@ private fun StaffDirectoryRow(entry: StaffEntry, onClick: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${entry.role} · ${entry.area}",
+                text = entry.position,
                 style = SonrisasTextStyle.Caption,
                 color = InkSoft,
                 maxLines = 1,

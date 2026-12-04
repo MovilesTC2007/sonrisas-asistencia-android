@@ -1,0 +1,212 @@
+package mx.tec.sonrisas.asistencia.ui.navigation
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.withResumed
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
+import androidx.navigation.navigation
+import kotlinx.coroutines.launch
+import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.DaycareRepository
+import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
+import mx.tec.sonrisas.asistencia.location.hasLocationPermission
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.AccountDetail
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.AccountReadyScreen
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.CreateAccountScreen
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LocationRequestScreen
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.LoginScreen
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.PrivacyNoticeSections
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.PrivacyPolicyScreen
+import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.WelcomeScreen
+
+// Antes de tener sesion. Primera vez en el telefono: Bienvenida -> Activar cuenta -> Cuenta lista
+// -> (permiso de ubicacion si es personal) -> Inicio. Si ya se inicio sesion antes: Login.
+internal fun NavGraphBuilder.accessGraph(
+    navController: NavHostController,
+    startAtWelcome: Boolean,
+    onRoleResolved: (UserRole) -> Unit,
+) {
+    navigation(
+        startDestination = if (startAtWelcome) SonrisasRoutes.WELCOME else SonrisasRoutes.LOGIN,
+        route = SonrisasRoutes.ACCESS_GRAPH,
+    ) {
+        composable(SonrisasRoutes.WELCOME) { entry ->
+            WelcomeScreen(
+                onStartClick = { entry.ifResumed { navController.navigate(SonrisasRoutes.CREATE_ACCOUNT) } },
+                onLoginClick = { entry.ifResumed { navController.navigate(SonrisasRoutes.LOGIN) } },
+            )
+        }
+        pushComposable(SonrisasRoutes.LOGIN) { entry ->
+            val context = LocalContext.current
+            LoginDestination(
+                onSignedIn = { role ->
+                    onRoleResolved(role)
+                    entry.ifResumed { navController.onSignedIn(role, hasLocationPermission(context)) }
+                },
+                onInviteCode = { entry.ifResumed { navController.navigate(SonrisasRoutes.CREATE_ACCOUNT) } },
+            )
+        }
+        pushComposable(SonrisasRoutes.CREATE_ACCOUNT) { entry ->
+            CreateAccountDestination(
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+                onReadPrivacyNotice = { entry.ifResumed { navController.navigate(SonrisasRoutes.PRIVACY_NOTICE) } },
+                onAccountCreated = { role ->
+                    onRoleResolved(role)
+                    entry.ifResumed {
+                        navController.navigate(SonrisasRoutes.ACCOUNT_READY) {
+                            popUpTo(SonrisasRoutes.CREATE_ACCOUNT) { inclusive = true }
+                        }
+                    }
+                },
+            )
+        }
+        pushComposable(SonrisasRoutes.ACCOUNT_READY) { entry ->
+            val context = LocalContext.current
+            val role = remember { AuthRepository.cachedRole() ?: UserRole.Empleado }
+            AccountReadyDestination(
+                role = role,
+                onContinue = { entry.ifResumed { navController.onSignedIn(role, hasLocationPermission(context)) } },
+            )
+        }
+        pushComposable(SonrisasRoutes.LOCATION_PERMISSION) { entry ->
+            val scope = rememberCoroutineScope()
+            // La sesion ya existe: regresar no vuelve al Login, entra sin permiso.
+            val skip = { entry.ifResumed { navController.enterMainGraph() } }
+            BackHandler(onBack = skip)
+            // El resultado del permiso llega antes de que la pantalla vuelva a RESUMED: se espera.
+            LocationRequestScreen(
+                onBack = skip,
+                onContinue = { scope.launch { entry.lifecycle.withResumed { navController.enterMainGraph() } } },
+            )
+        }
+    }
+}
+
+// Aviso de privacidad de solo lectura; se abre desde Activar cuenta y desde los perfiles.
+internal fun NavGraphBuilder.privacyNoticeRoute(navController: NavHostController) {
+    pushComposable(SonrisasRoutes.PRIVACY_NOTICE) { entry ->
+        PrivacyPolicyScreen(
+            sections = PrivacyNoticeSections,
+            accepted = true,
+            onAcceptedChange = {},
+            showAcceptance = false,
+            onBackClick = { entry.ifResumed { navController.popBackStack() } },
+        )
+    }
+}
+
+// Cerrar sesion o sesion vencida: Login sin nada detras (atras sale de la app).
+internal fun NavHostController.goToLogin() {
+    navigate(SonrisasRoutes.LOGIN) {
+        popUpTo(graph.id) { inclusive = true }
+    }
+}
+
+@Composable
+private fun LoginDestination(onSignedIn: (UserRole) -> Unit, onInviteCode: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var isLoading by rememberSaveable { mutableStateOf(false) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    LoginScreen(
+        isLoading = isLoading,
+        errorMessage = errorMessage,
+        onLogin = onLogin@{ email, password ->
+            if (isLoading) return@onLogin
+            isLoading = true
+            errorMessage = null
+            scope.launch {
+                AuthRepository.login(email, password)
+                    .onSuccess(onSignedIn)
+                    .onFailure { errorMessage = it.message ?: "No se pudo iniciar sesión" }
+                isLoading = false
+            }
+        },
+        onForgotPassword = {
+            errorMessage = "Por ahora la contraseña no se puede recuperar desde la app. Pide ayuda a tu responsable."
+        },
+        onInviteCode = onInviteCode,
+    )
+}
+
+@Composable
+private fun CreateAccountDestination(
+    onBack: () -> Unit,
+    onReadPrivacyNotice: () -> Unit,
+    onAccountCreated: (UserRole) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var isLoading by rememberSaveable { mutableStateOf(false) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    CreateAccountScreen(
+        isLoading = isLoading,
+        errorMessage = errorMessage,
+        onBack = onBack,
+        onReadPrivacyNotice = onReadPrivacyNotice,
+        onActivate = { code, email, password ->
+            isLoading = true
+            errorMessage = null
+            scope.launch {
+                AuthRepository.redeemInvitation(code, email, password)
+                    .onSuccess(onAccountCreated)
+                    .onFailure { errorMessage = it.message ?: "No se pudo activar la cuenta" }
+                isLoading = false
+            }
+        },
+    )
+}
+
+// Muestra los datos que trajo la invitacion. Atras equivale a continuar: la cuenta ya existe.
+@Composable
+private fun AccountReadyDestination(role: UserRole, onContinue: () -> Unit) {
+    val user = rememberSessionUser()
+    var daycareName by remember { mutableStateOf<String?>(null) }
+    var position by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        daycareName = DaycareRepository.currentUserDaycare().getOrNull()?.name?.displayName()
+        position = AttendanceRepository().myPositionName()
+    }
+    BackHandler(onBack = onContinue)
+    AccountReadyScreen(
+        greetingName = user?.name?.substringBefore(' ').orEmpty(),
+        details = listOf(
+            AccountDetail("Nombre", user.displayName()),
+            AccountDetail("Correo", user?.email.orEmpty()),
+            AccountDetail("Estancia", daycareName ?: "…"),
+            AccountDetail("Puesto", position?.capitalized() ?: role.label),
+        ),
+        onContinueClick = onContinue,
+    )
+}
+
+private val UserRole.label: String
+    get() = when (this) {
+        UserRole.Empleado -> "Personal"
+        UserRole.Responsable -> "Responsable"
+        UserRole.Direccion -> "Dirección"
+    }
+
+// El personal pasa por el permiso de ubicacion (solo se usa al registrar entrada),
+// salvo que ya lo haya concedido.
+private fun NavHostController.onSignedIn(role: UserRole, locationGranted: Boolean) {
+    if (role == UserRole.Empleado && !locationGranted) {
+        navigate(SonrisasRoutes.LOCATION_PERMISSION)
+    } else {
+        enterMainGraph()
+    }
+}
+
+private fun NavHostController.enterMainGraph() {
+    navigate(SonrisasRoutes.MAIN_GRAPH) {
+        popUpTo(SonrisasRoutes.ACCESS_GRAPH) { inclusive = true }
+    }
+}

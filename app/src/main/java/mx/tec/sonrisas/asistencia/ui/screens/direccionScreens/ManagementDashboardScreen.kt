@@ -46,6 +46,7 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTintedButton
+import mx.tec.sonrisas.asistencia.ui.components.formatCount
 import mx.tec.sonrisas.asistencia.ui.theme.AccentGreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
@@ -60,7 +61,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.StatusGreenTint
 
 data class WeekdayAbsenteeism(
     val dayLabel: String,
-    val absencePercent: Float,
+    val absencePercent: Float?,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,8 +82,9 @@ fun ManagementDashboardScreen(
     totalEstancias: Int,
     weeklyAbsenteeism: List<WeekdayAbsenteeism>,
     modifier: Modifier = Modifier,
+    weekLabel: String = "",
     onAlertClick: () -> Unit = {},
-    onEstanciaClick: (Int) -> Unit = {},
+    onEstanciaClick: (String) -> Unit = {},
     onViewAllClick: () -> Unit = {},
     onNewResponsableClick: () -> Unit = {},
 ) {
@@ -142,6 +144,7 @@ fun ManagementDashboardScreen(
                     label = item.name,
                     presentCount = item.presentCount,
                     requiredCount = item.requiredCount,
+                    level = item.level,
                     modifier = Modifier.clickable(
                         onClickLabel = "Abrir ${item.name}",
                         onClick = { onEstanciaClick(item.id) },
@@ -150,7 +153,7 @@ fun ManagementDashboardScreen(
             }
             Spacer(Modifier.height(Spacing.md))
             SonrisasTintedButton(
-                text = "Ver las $totalEstancias",
+                text = "Ver las ${formatCount(totalEstancias)} estancias",
                 onClick = onViewAllClick,
             )
             Spacer(Modifier.height(Spacing.md))
@@ -161,11 +164,18 @@ fun ManagementDashboardScreen(
             )
             Spacer(Modifier.height(Spacing.xxl))
             Text(
-                text = "Ausentismo promedio semanal",
+                text = "Ausentismo de esta semana",
                 style = SonrisasTextStyle.Title,
                 color = InkPrimary,
                 modifier = Modifier.semantics { heading() },
             )
+            if (weekLabel.isNotEmpty()) {
+                Text(
+                    text = "$weekLabel · % de faltas por día",
+                    style = SonrisasTextStyle.Caption,
+                    color = InkSoft,
+                )
+            }
             Spacer(Modifier.height(Spacing.lg))
             WeeklyAbsenteeismChart(data = weeklyAbsenteeism)
             Spacer(Modifier.height(Spacing.xxl))
@@ -263,9 +273,11 @@ internal fun WeeklyAbsenteeismChart(
     data: List<WeekdayAbsenteeism>,
     modifier: Modifier = Modifier,
 ) {
-    val maxPercent = (data.maxOfOrNull { it.absencePercent } ?: 1f).coerceAtLeast(1f)
+    val maxPercent = (data.mapNotNull { it.absencePercent }.maxOrNull() ?: 1f).coerceAtLeast(1f)
     val chartDescription = "Ausentismo promedio semanal: " +
-        data.joinToString { "${it.dayLabel} ${it.absencePercent.roundToInt()} por ciento" }
+        data.joinToString { day ->
+            "${day.dayLabel} " + (day.absencePercent?.let { "${it.roundToInt()} por ciento" } ?: "sin datos")
+        }
 
     Row(
         modifier = modifier
@@ -274,13 +286,13 @@ internal fun WeeklyAbsenteeismChart(
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         data.forEach { item ->
-            val fraction = item.absencePercent / maxPercent
+            val fraction = (item.absencePercent ?: 0f) / maxPercent
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "${item.absencePercent.roundToInt()}%",
+                    text = item.absencePercent?.let { "${it.roundToInt()}%" } ?: "–",
                     style = SonrisasTextStyle.Caption.copy(fontWeight = FontWeight.SemiBold),
                     color = InkPrimary,
                 )
@@ -311,10 +323,10 @@ internal fun WeeklyAbsenteeismChart(
 }
 
 private val sampleWorst = listOf(
-    EstanciaListItem(3, "Los Girasoles", "Apodaca, N.L.", 14, 18),
-    EstanciaListItem(4, "Luna Nueva", "San Nicolás, N.L.", 8, 15),
-    EstanciaListItem(1, "Arcoíris", "Monterrey, N.L.", 17, 18),
-    EstanciaListItem(2, "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
+    EstanciaListItem("3", "Los Girasoles", "Apodaca, N.L.", 14, 18),
+    EstanciaListItem("4", "Luna Nueva", "San Nicolás, N.L.", 8, 15),
+    EstanciaListItem("1", "Arcoíris", "Monterrey, N.L.", 17, 18),
+    EstanciaListItem("2", "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
 )
 
 private val sampleAbsenteeism = listOf(

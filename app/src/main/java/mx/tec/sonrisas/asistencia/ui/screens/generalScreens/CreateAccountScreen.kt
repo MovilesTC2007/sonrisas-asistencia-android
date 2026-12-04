@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
@@ -39,20 +38,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasCheckbox
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTextField
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
+import mx.tec.sonrisas.asistencia.ui.theme.AccentRed
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
 import mx.tec.sonrisas.asistencia.ui.theme.InkFaint
@@ -66,19 +63,25 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
 
 private val CheckboxVisualSize = 24.dp
+private const val MIN_PASSWORD_LENGTH = 8
+
+// Misma regla que el texto de ayuda; el backend exige al menos 8 caracteres.
+internal fun isValidNewPassword(password: String): Boolean =
+    password.length >= MIN_PASSWORD_LENGTH && password.any { it.isDigit() } && password.any { !it.isLetterOrDigit() }
 
 // para los eventos solo son {} sin la necesidad de pasarles algo
 // ya que para la navegacion es preferible nunca tocar el diseño ya generad
 @Composable
 fun CreateAccountScreen(
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
     onBack: () -> Unit = {},
-    onActivate: (code: String, fullName: String, email: String, password: String) -> Unit = { _, _, _, _ -> },
+    // El nombre y la estancia ya vienen en la invitacion; aqui solo se crean las credenciales.
+    onActivate: (code: String, email: String, password: String) -> Unit = { _, _, _ -> },
     onReadPrivacyNotice: () -> Unit = {},
 ) {
-    // eliminacion de datos para comnezar vacios para acciones directas
     var invitationCode by rememberSaveable { mutableStateOf("") }
-    var fullName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
@@ -119,20 +122,10 @@ fun CreateAccountScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
             }
-            Spacer(Modifier.height(Spacing.sm))
-            EstanciaCaption(estancia = "Mi Segunda Casita")
 
-            // Tarjeta 2: Datos de la Persona
+            // Tarjeta 2: Credenciales
             Spacer(Modifier.height(Spacing.lg))
             FormCard {
-                SonrisasTextField(
-                    value = fullName,
-                    onValueChange = { fullName = it },
-                    label = "Nombre completo",
-                    icon = Icons.Outlined.Person,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                )
-                Spacer(Modifier.height(Spacing.md))
                 SonrisasTextField(
                     value = email,
                     onValueChange = { email = it },
@@ -200,14 +193,27 @@ fun CreateAccountScreen(
                 color = InkFaint,
                 modifier = Modifier.padding(horizontal = Spacing.xs),
             )
+            errorMessage?.let {
+                Spacer(Modifier.height(Spacing.md))
+                Text(
+                    text = it,
+                    style = SonrisasTextStyle.Caption,
+                    color = AccentRed,
+                    modifier = Modifier.padding(horizontal = Spacing.xs),
+                )
+            }
             Spacer(Modifier.height(Spacing.xxl))
         }
 
-        // solo habilitarlo cuando se acepta lo indicado (tal vez yo no era el indicado para ella)
+        // Solo se habilita con el aviso aceptado y los datos completos.
         SonrisasPrimaryButton(
-            text = "Activar cuenta",
-            onClick = { onActivate(invitationCode, fullName, email, password) },
-            enabled = privacyAccepted,
+            text = if (isLoading) "Activando…" else "Activar cuenta",
+            onClick = { onActivate(invitationCode, email, password) },
+            enabled = privacyAccepted &&
+                !isLoading &&
+                invitationCode.isNotBlank() &&
+                email.isNotBlank() &&
+                isValidNewPassword(password),
             modifier = Modifier.padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.sm, bottom = Spacing.lg),
         )
     }
@@ -225,21 +231,6 @@ private fun FormCard(content: @Composable () -> Unit) {
     ) {
         content()
     }
-}
-
-@Composable
-private fun EstanciaCaption(estancia: String) {
-    Text(
-        text = buildAnnotatedString {
-            append("Estancia: ")
-            withStyle(SpanStyle(color = InkPrimary, fontWeight = FontWeight.SemiBold)) {
-                append("“$estancia”")
-            }
-        },
-        style = SonrisasTextStyle.Caption,
-        color = InkSoft,
-        modifier = Modifier.padding(horizontal = Spacing.xs),
-    )
 }
 
 // Cambio primordial para la tarjeta de privacidad:

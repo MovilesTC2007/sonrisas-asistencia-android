@@ -1,33 +1,46 @@
 package mx.tec.sonrisas.asistencia.data
 
-import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mx.tec.sonrisas.asistencia.data.local.CachedUser
+import mx.tec.sonrisas.asistencia.data.local.DeviceFlags
 import mx.tec.sonrisas.asistencia.data.local.TokenStore
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
-import mx.tec.sonrisas.asistencia.data.remote.ErrorResponseDto
 import mx.tec.sonrisas.asistencia.data.remote.LoginRequestDto
+import mx.tec.sonrisas.asistencia.data.remote.RedeemRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.RetrofitClient
 import mx.tec.sonrisas.asistencia.data.remote.UserDto
+import mx.tec.sonrisas.asistencia.data.remote.apiRequest
 import mx.tec.sonrisas.asistencia.ui.navigation.UserRole
-import retrofit2.HttpException
 
-class AuthException(message: String, cause: Throwable? = null) : Exception(message, cause)
+// Sesion: login, crear cuenta con codigo y logout.
 object AuthRepository {
     private val api get() = RetrofitClient.api
 
-    suspend fun login(email: String, password: String): Result<UserRole> = withContext(Dispatchers.IO) {
-        runCatching {
-            val login = apiCall { api.login(LoginRequestDto(email, password)) }
-            val role = apiCall { api.getRole(login.user.roleId, "Bearer ${login.accessToken}") }
-            TokenStore.saveSession(login.accessToken, role.description)
-            UserPreferencesRepository.save(login.user.toCachedUser())
-            roleFrom(role.description)
-        }
+    suspend fun login(email: String, password: String): Result<UserRole> = apiRequest {
+        val login = api.login(LoginRequestDto(email, password))
+        val role = api.getRole(login.user.roleId, "Bearer ${login.accessToken}")
+        TokenStore.saveSession(login.accessToken, role.description)
+        UserPreferencesRepository.save(login.user.toCachedUser())
+        DeviceFlags.markSignedIn()
+        roleFrom(role.description)
     }
+
+    // Crea la cuenta con el codigo de invitacion (RF-19) y entra con ella. El nombre, la estancia
+    // y el puesto salen de la invitacion; la cuenta queda activa y con el aviso aceptado.
+    suspend fun redeemInvitation(code: String, email: String, password: String): Result<UserRole> {
+        val normalizedEmail = email.trim().lowercase()
+        val redeemed = apiRequest {
+            api.redeemInvitation(
+                RedeemRequestDto(code.trim().uppercase(), normalizedEmail, password, privacyAccepted = true),
+            )
+        }
+        return redeemed.fold(onSuccess = { login(normalizedEmail, password) }, onFailure = { Result.failure(it) })
+    }
+
+    // El token se borra aunque el backend no responda: cerrar sesion no depende de la red.
     suspend fun logout() = withContext(Dispatchers.IO) {
-        runCatching { api.logout() }
+        apiRequest { api.logout() }
         TokenStore.clear()
         TokenStore.consumeSessionExpired()
         UserPreferencesRepository.clear()
@@ -40,16 +53,6 @@ object AuthRepository {
         "director" -> UserRole.Direccion
         "encargado" -> UserRole.Responsable
         else -> UserRole.Empleado
-    }
-
-    // Retrofit lanza HttpException en respuestas no exitosas (4xx/5xx) sin leer
-    // el cuerpo del error; aqui se extrae el "detail" que manda el backend.
-    private suspend fun <T> apiCall(call: suspend () -> T): T = try {
-        call()
-    } catch (e: HttpException) {
-        val raw = e.response()?.errorBody()?.string()
-        val detail = raw?.let { runCatching { Gson().fromJson(it, ErrorResponseDto::class.java).detail }.getOrNull() }
-        throw AuthException(detail ?: "Error del servidor (${e.code()})", cause = e)
     }
 
     private fun UserDto.toCachedUser() = CachedUser(

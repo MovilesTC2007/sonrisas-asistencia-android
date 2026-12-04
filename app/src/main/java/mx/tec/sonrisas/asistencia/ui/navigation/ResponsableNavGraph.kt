@@ -3,7 +3,9 @@ package mx.tec.sonrisas.asistencia.ui.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -13,28 +15,30 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
 import mx.tec.sonrisas.asistencia.data.AuthRepository
-import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
-import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
-import mx.tec.sonrisas.asistencia.ui.components.WeekDay
+import mx.tec.sonrisas.asistencia.data.ManagerHomeRepository
+import mx.tec.sonrisas.asistencia.data.ManagerRequestRecord
+import mx.tec.sonrisas.asistencia.data.ManagerRequestRepository
+import mx.tec.sonrisas.asistencia.data.StaffAttendanceRepository
+import mx.tec.sonrisas.asistencia.data.model.WeekShift
+import mx.tec.sonrisas.asistencia.data.repository.AttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
-import mx.tec.sonrisas.asistencia.ui.screens.empleadoScreens.LocationUnderReviewScreen
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.AccountDetail
 import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.UserProfileScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.AssignShiftScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.CorrectRecordScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.DeactivateStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequest
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestStatus
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ManagerRequestsListScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.NewStaffScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RegisterStaffScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.RequestReviewScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfile
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.ResponsableProfileScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayAttendanceEntry
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayAttendanceScreen
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TodayListFilter
-import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.TransferStaffScreen
+import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.StaffMember
 
 internal object ManagementRoutes {
     const val TODAY_LIST = "responsable/lista-hoy"
@@ -42,53 +46,63 @@ internal object ManagementRoutes {
     const val INCIDENCE_LIST = "responsable/incidencias"
     const val PERSON_ID_ARG = "personId"
     const val REGISTER_INCIDENCE = "responsable/incidencias/{personId}"
-    const val CORRECT_RECORD = "responsable/corregir-registro"
-    const val ASSIGN_SHIFT = "responsable/asignar-turno"
+    const val STAFF_ACTION_ID_ARG = "staffId"
+    const val CORRECT_RECORD = "responsable/corregir-registro/{$STAFF_ACTION_ID_ARG}"
+    const val ASSIGN_SHIFT = "responsable/asignar-turno/{$STAFF_ACTION_ID_ARG}"
     const val NEW_STAFF = "responsable/alta-persona"
-    const val INVITE_CODE = "responsable/codigo-invitacion"
     const val INVITE_NAME_ARG = "nombre"
     const val INVITE_DETAIL_ARG = "detalle"
-    const val NEW_STAFF_INVITE = "responsable/alta-persona/codigo?nombre={nombre}&detalle={detalle}"
-    const val DEACTIVATE = "responsable/dar-de-baja"
-    const val TRANSFER_STAFF = "responsable/trasladar"
+    const val INVITE_CODE_ARG = "codigo"
+    const val NEW_STAFF_INVITE =
+        "responsable/alta-persona/codigo?nombre={nombre}&detalle={detalle}&codigo={codigo}"
+    const val DEACTIVATE = "responsable/dar-de-baja/{$STAFF_ACTION_ID_ARG}"
+    const val TRANSFER_STAFF = "responsable/trasladar/{$STAFF_ACTION_ID_ARG}"
     const val REQUESTS_LIST = "responsable/solicitudes"
     const val REQUEST_ID_ARG = "requestId"
     const val REQUEST_REVIEW = "responsable/solicitudes/{requestId}"
-    const val LOCATION_REVIEW = "responsable/ubicacion-revision"
+    const val DAYCARE_SETTINGS = "responsable/estancia/tolerancias"
 
-    fun registerIncidence(personId: Int) = "responsable/incidencias/$personId"
+    fun registerIncidence(personId: String) = "responsable/incidencias/${Uri.encode(personId)}"
 
-    fun newStaffInvite(name: String, detail: String) =
-        "responsable/alta-persona/codigo?nombre=${Uri.encode(name)}&detalle=${Uri.encode(detail)}"
+    fun correctRecord(staffId: String) = "responsable/corregir-registro/${Uri.encode(staffId)}"
+    fun assignShift(staffId: String) = "responsable/asignar-turno/${Uri.encode(staffId)}"
+    fun deactivate(staffId: String) = "responsable/dar-de-baja/${Uri.encode(staffId)}"
+    fun transferStaff(staffId: String) = "responsable/trasladar/${Uri.encode(staffId)}"
 
-    fun requestReview(requestId: Int) = "responsable/solicitudes/$requestId"
+    fun newStaffInvite(name: String, detail: String, code: String) =
+        "responsable/alta-persona/codigo?nombre=${Uri.encode(name)}" +
+            "&detalle=${Uri.encode(detail)}&codigo=${Uri.encode(code)}"
+
+    fun requestReview(requestId: String) = "responsable/solicitudes/${Uri.encode(requestId)}"
 }
 
-private val TodayEntries = listOf(
-    TodayAttendanceEntry("Ana Martínez", "Lactantes", "7:55", AttendanceStatus.OnTime),
-    TodayAttendanceEntry("Lucía Hernández", "Lactantes", "7:58", AttendanceStatus.OnTime),
-    TodayAttendanceEntry("Rosa Pérez", "Lactantes", "8:22", AttendanceStatus.MajorDelay),
-    TodayAttendanceEntry("María Torres", "Maternales", "8:09", AttendanceStatus.MinorDelay),
-    TodayAttendanceEntry("Sofía Ramírez", "Maternales", null, AttendanceStatus.Absent),
-)
+private const val REQUESTS_REFRESH_KEY = "refresh_requests"
 
-// Pestaña Perfil del rol Empleado.
+// Pestaña Perfil del rol Empleado: puesto y horario de la semana vienen de la API.
 @Composable
 internal fun EmployeeProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
+    val sessionUser = rememberSessionUser()
+    val repository = remember { AttendanceRepository() }
+    var shifts by remember { mutableStateOf<List<WeekShift>?>(null) }
+    var position by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        position = repository.myPositionName()
+        repository.myWeekShifts().onSuccess { shifts = it }
+    }
     UserProfileScreen(
-        fullName = "Fernando Anckerman Ramírez",
-        roleSummary = MockData.SHIFT_ROLE,
+        fullName = sessionUser.displayName(),
+        roleSummary = roleLabel(position, shifts?.firstOrNull()?.areaName),
         details = listOf(
-            AccountDetail(label = "Correo", value = "fernando@gmail.com"),
-            AccountDetail(label = "Estancia", value = "Arcoíris · Lactantes"),
-            AccountDetail(label = "Horario", value = MockData.SHIFT_SCHEDULE),
+            AccountDetail(label = "Correo", value = sessionUser?.email.orEmpty()),
+            AccountDetail(label = "Horario", value = shifts?.weekScheduleLabel() ?: "…"),
         ),
         locationUsageText = "Solo al registrar",
+        onPrivacyNoticeClick = { navController.navigate(SonrisasRoutes.PRIVACY_NOTICE) },
         onLogoutClick = {
             scope.launch {
                 AuthRepository.logout()
-                navController.signOut()
+                navController.goToLogin()
             }
         },
     )
@@ -98,52 +112,145 @@ internal fun EmployeeProfileDestination(navController: NavHostController) {
 @Composable
 internal fun ManagerProfileDestination(navController: NavHostController) {
     val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<ResponsableProfile?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var retryKey by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(retryKey) {
+        isLoading = true
+        errorMessage = null
+        ManagerHomeRepository.getManagerProfile()
+            .onSuccess {
+                profile = ResponsableProfile(it.fullName, it.email, it.daycareName, it.staffCount)
+            }
+            .onFailure { errorMessage = it.message ?: "No se pudo cargar el perfil." }
+        isLoading = false
+    }
+
     ResponsableProfileScreen(
-        profile = MockData.responsableProfile,
+        profile = profile,
+        isLoading = isLoading,
+        errorMessage = errorMessage,
+        onRetry = { retryKey++ },
+        onDaycareSettingsClick = { navController.navigate(ManagementRoutes.DAYCARE_SETTINGS) },
+        onPrivacyNoticeClick = { navController.navigate(SonrisasRoutes.PRIVACY_NOTICE) },
         onLogoutClick = {
             scope.launch {
                 AuthRepository.logout()
-                navController.signOut()
+                navController.goToLogin()
             }
         },
     )
 }
 
-// Vuelve al login y cierra la sesión (misma salida que usa Dirección).
-private fun NavHostController.signOut() {
-    navigate(SonrisasRoutes.ACCESS_GRAPH) {
-        popUpTo(SonrisasRoutes.MAIN_GRAPH) { inclusive = true }
-    }
-}
-
 // Revisar una solicitud: aprobar o rechazar avisa con un toast y regresa a la lista.
 @Composable
 private fun RequestReviewDestination(
-    request: ManagerRequest,
+    requestId: String,
     onBack: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     var response by rememberSaveable { mutableStateOf("") }
+    var request by remember(requestId) { mutableStateOf<ManagerRequest?>(null) }
+    var isLoading by remember(requestId) { mutableStateOf(true) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var retryKey by rememberSaveable(requestId) { mutableIntStateOf(0) }
     val showApproved = rememberSonrisasToast("Solicitud aprobada")
     val showRejected = rememberSonrisasToast("Solicitud rechazada")
 
+    LaunchedEffect(requestId, retryKey) {
+        isLoading = true
+        errorMessage = null
+        ManagerRequestRepository.getManagerRequest(requestId)
+            .onSuccess { request = it.toUiRequest() }
+            .onFailure { errorMessage = it.message ?: "No se pudo cargar la solicitud." }
+        isLoading = false
+    }
+
+    fun resolve(status: String) {
+        val selected = request ?: return
+        scope.launch {
+            isSaving = true
+            errorMessage = null
+            val responseNote = response.trim()
+            val notes = when {
+                responseNote.isEmpty() -> selected.reason
+                selected.reason.isEmpty() -> "Respuesta responsable: $responseNote"
+                else -> "${selected.reason}\nRespuesta responsable: $responseNote"
+            }
+            ManagerRequestRepository.resolveRequest(selected.id, status, notes)
+                .onSuccess {
+                    if (status == "Approved") showApproved() else showRejected()
+                    onBack()
+                }
+                .onFailure { errorMessage = it.message ?: "No se pudo resolver la solicitud." }
+            isSaving = false
+        }
+    }
+
     RequestReviewScreen(
-        personName = request.personName,
-        roleLabel = request.roleLabel,
-        requestType = request.requestType,
-        whenLabel = request.whenLabel,
-        reason = request.reason,
+        personName = request?.personName.orEmpty(),
+        roleLabel = request?.roleLabel.orEmpty(),
+        requestType = request?.requestType.orEmpty(),
+        whenLabel = request?.whenLabel.orEmpty(),
+        reason = request?.reason?.ifBlank { "Sin motivo especificado." }.orEmpty(),
         response = response,
-        onResponseChange = { response = it },
-        onApproveClick = {
-            showApproved()
-            onBack()
+        onResponseChange = { value ->
+            val reasonLength = request?.reason?.length ?: 0
+            val responsePrefixLength = if (reasonLength == 0) {
+                "Respuesta responsable: ".length
+            } else {
+                "\nRespuesta responsable: ".length
+            }
+            response = value.take((1000 - reasonLength - responsePrefixLength).coerceAtLeast(0))
         },
-        onRejectClick = {
-            showRejected()
-            onBack()
-        },
-        coverageWarning = request.coverageWarning,
+        onApproveClick = { resolve("Approved") },
+        onRejectClick = { resolve("Rejected") },
+        status = request?.status ?: ManagerRequestStatus.Pending,
+        isLoading = isLoading,
+        isSaving = isSaving,
+        canResolve = request?.status == ManagerRequestStatus.Pending,
+        errorMessage = errorMessage,
+        onRetry = { retryKey++ },
         onBackClick = onBack,
+    )
+}
+
+// Registrar entrada de varias personas a la vez: candidatos = personal con turno hoy
+// (mismo origen que Incidencia), filtrados a quienes aun no tienen registro de entrada.
+@Composable
+internal fun RegisterStaffDestination(onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val showSaved = rememberSonrisasToast("Entradas registradas")
+    val showError = rememberSonrisasToast("No se pudieron registrar algunas entradas")
+    var staff by remember { mutableStateOf<List<StaffMember>>(emptyList()) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        ManagerHomeRepository.getIncidenceCandidates().onSuccess { records ->
+            staff = records
+                .filter { it.arrivalTime == null }
+                .map { StaffMember(id = it.userId, name = it.name, role = "", room = it.detail) }
+        }
+    }
+
+    RegisterStaffScreen(
+        staff = staff,
+        initialSelectedIds = staff.map { it.id }.toSet(),
+        onBack = onBack,
+        onRegisterEntry = { selectedIds ->
+            if (!isSaving) {
+                isSaving = true
+                scope.launch {
+                    val failed = selectedIds.count { id -> StaffAttendanceRepository.registerAttendance(id).isFailure }
+                    isSaving = false
+                    if (failed == 0) showSaved() else showError()
+                    onBack()
+                }
+            }
+        },
     )
 }
 
@@ -151,49 +258,39 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
     val back: () -> Unit = { navController.popBackStack() }
 
     pushComposable(ManagementRoutes.TODAY_LIST) {
-        var filter by remember { mutableStateOf(TodayListFilter.Attendance) }
-        TodayAttendanceScreen(
-            dateLabel = "Jueves 8 de octubre",
-            facilityName = "Arcoíris",
-            entries = TodayEntries,
-            selectedFilter = filter,
-            onFilterSelected = { filter = it },
-            onBackClick = back,
-        )
+        TodayListDestination(onBack = back)
     }
 
     incidenceRoutes(navController)
     areaRoutes(navController)
 
-    pushComposable(ManagementRoutes.CORRECT_RECORD) {
-        var reasonSel by remember { mutableStateOf<String?>("Olvidó registrar") }
-        var noteSel by remember { mutableStateOf<String?>("Avisó por teléfono") }
-        CorrectRecordScreen(
-            personName = "Carmen López Vega",
-            personDetail = "Cocina · miércoles 7 oct",
-            entryTime = "6:58",
-            exitTime = "15:00",
-            reasonOptions = listOf("Olvidó registrar", "Falla de GPS", "Otro"),
-            selectedReason = reasonSel,
-            onReasonSelected = { reasonSel = it },
-            noteOptions = listOf("Avisó por teléfono", "Lo confirmó su responsable", "Sin nota"),
-            selectedNote = noteSel,
-            onNoteSelected = { noteSel = it },
-            onEntryClick = {},
-            onExitClick = {},
-            onSaveClick = back,
-            exitHint = "La salida estaba vacía.",
-            onBackClick = back,
+    pushComposable(
+        route = ManagementRoutes.CORRECT_RECORD,
+        arguments = staffActionArguments(),
+    ) { entry ->
+        CorrectRecordDestination(
+            staffId = entry.arguments?.getString(ManagementRoutes.STAFF_ACTION_ID_ARG).orEmpty(),
+            onBack = back,
         )
     }
 
-    pushComposable(ManagementRoutes.ASSIGN_SHIFT) { AssignShiftDestination(onBack = back) }
+    pushComposable(
+        route = ManagementRoutes.ASSIGN_SHIFT,
+        arguments = staffActionArguments(),
+    ) { entry ->
+        AssignShiftDestination(
+            staffId = entry.arguments?.getString(ManagementRoutes.STAFF_ACTION_ID_ARG).orEmpty(),
+            onBack = back,
+        )
+    }
 
     pushComposable(ManagementRoutes.NEW_STAFF) { entry ->
         NewStaffScreen(
             onBack = back,
-            onSaveClick = { name, detail ->
-                entry.ifResumed { navController.navigate(ManagementRoutes.newStaffInvite(name, detail)) }
+            onSaveClick = { name, detail, code ->
+                entry.ifResumed {
+                    navController.navigate(ManagementRoutes.newStaffInvite(name, detail, code))
+                }
             },
         )
     }
@@ -209,26 +306,45 @@ internal fun NavGraphBuilder.responsableRoutes(navController: NavHostController)
                 type = NavType.StringType
                 defaultValue = ""
             },
+            navArgument(ManagementRoutes.INVITE_CODE_ARG) {
+                type = NavType.StringType
+                defaultValue = ""
+            },
         ),
     ) { entry ->
         InviteCodeScreen(
             recipientName = entry.arguments?.getString(ManagementRoutes.INVITE_NAME_ARG).orEmpty(),
             recipientDetail = entry.arguments?.getString(ManagementRoutes.INVITE_DETAIL_ARG).orEmpty(),
+            code = entry.arguments?.getString(ManagementRoutes.INVITE_CODE_ARG).orEmpty(),
+            validity = "Un solo uso · vence en 3 días",
             // Ya se guardó: regresa a la lista de personal, no al formulario.
             onBack = {
                 entry.ifResumed { navController.popBackStack(SonrisasTab.Personal.route, inclusive = false) }
             },
         )
     }
-    pushComposable(ManagementRoutes.INVITE_CODE) { InviteCodeScreen(onBack = back) }
-    pushComposable(ManagementRoutes.DEACTIVATE) { DeactivateStaffScreen(onBack = back, onSaveClick = back) }
-    pushComposable(ManagementRoutes.TRANSFER_STAFF) { TransferStaffScreen(onBack = back, onSaveClick = back) }
+    pushComposable(
+        route = ManagementRoutes.DEACTIVATE,
+        arguments = staffActionArguments(),
+    ) { entry ->
+        DeactivateStaffDestination(
+            staffId = entry.arguments?.getString(ManagementRoutes.STAFF_ACTION_ID_ARG).orEmpty(),
+            onBack = back,
+        )
+    }
+    pushComposable(
+        route = ManagementRoutes.TRANSFER_STAFF,
+        arguments = staffActionArguments(),
+    ) { entry ->
+        TransferStaffDestination(
+            staffId = entry.arguments?.getString(ManagementRoutes.STAFF_ACTION_ID_ARG).orEmpty(),
+            onBack = back,
+        )
+    }
 
     requestsRoutes(navController)
 
-    pushComposable(ManagementRoutes.LOCATION_REVIEW) {
-        LocationUnderReviewScreen(recordedTime = "7:51", onBackToHomeClick = back)
-    }
+    pushComposable(ManagementRoutes.DAYCARE_SETTINGS) { DaycareSettingsDestination(onBack = back) }
 }
 
 // Lista de solicitudes y revisión de una solicitud.
@@ -236,9 +352,36 @@ private fun NavGraphBuilder.requestsRoutes(navController: NavHostController) {
     val back: () -> Unit = { navController.popBackStack() }
 
     pushComposable(ManagementRoutes.REQUESTS_LIST) { entry ->
+        val shouldRefresh by entry.savedStateHandle
+            .getStateFlow(REQUESTS_REFRESH_KEY, false)
+            .collectAsState()
+        var requests by remember { mutableStateOf(emptyList<ManagerRequest>()) }
+        var isLoading by remember { mutableStateOf(true) }
+        var errorMessage by remember { mutableStateOf<String?>(null) }
+        var retryKey by rememberSaveable { mutableIntStateOf(0) }
+
+        LaunchedEffect(shouldRefresh) {
+            if (shouldRefresh) {
+                entry.savedStateHandle[REQUESTS_REFRESH_KEY] = false
+                retryKey++
+            }
+        }
+
+        LaunchedEffect(retryKey) {
+            isLoading = true
+            errorMessage = null
+            ManagerRequestRepository.getManagerRequests()
+                .onSuccess { requests = it.map(ManagerRequestRecord::toUiRequest) }
+                .onFailure { errorMessage = it.message ?: "No se pudieron cargar las solicitudes." }
+            isLoading = false
+        }
+
         ManagerRequestsListScreen(
-            requests = MockData.managerRequests,
+            requests = requests,
             onBack = back,
+            isLoading = isLoading,
+            errorMessage = errorMessage,
+            onRetry = { retryKey++ },
             onRequestClick = { id ->
                 entry.ifResumed { navController.navigate(ManagementRoutes.requestReview(id)) }
             },
@@ -247,84 +390,51 @@ private fun NavGraphBuilder.requestsRoutes(navController: NavHostController) {
 
     pushComposable(
         route = ManagementRoutes.REQUEST_REVIEW,
-        arguments = listOf(navArgument(ManagementRoutes.REQUEST_ID_ARG) { type = NavType.IntType }),
+        arguments = listOf(navArgument(ManagementRoutes.REQUEST_ID_ARG) { type = NavType.StringType }),
     ) { entry ->
-        val request = entry.arguments
-            ?.getInt(ManagementRoutes.REQUEST_ID_ARG)
-            ?.let { MockData.managerRequest(it) }
-
-        if (request == null) {
+        val requestId = entry.arguments?.getString(ManagementRoutes.REQUEST_ID_ARG)
+        if (requestId.isNullOrBlank()) {
             LaunchedEffect(Unit) { navController.popBackStack() }
         } else {
-            RequestReviewDestination(request = request, onBack = { entry.ifResumed { navController.popBackStack() } })
+            RequestReviewDestination(
+                requestId = requestId,
+                onBack = {
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set(REQUESTS_REFRESH_KEY, true)
+                    entry.ifResumed { navController.popBackStack() }
+                },
+            )
         }
     }
 }
 
-private enum class ShiftTimeField(val title: String) {
-    Entry("Hora de entrada"),
-    Exit("Hora de salida"),
-}
-
-private const val ORIGINAL_AREA = "Maternales"
-
-// Editar personal: entrada y salida con selector de 24 horas; rol y área con desplegable.
-@Composable
-private fun AssignShiftDestination(onBack: () -> Unit) {
-    var staffName by rememberSaveable { mutableStateOf("María Torres Díaz") }
-    var roleName by rememberSaveable { mutableStateOf("Maestra") }
-    var areaName by rememberSaveable { mutableStateOf(ORIGINAL_AREA) }
-    var entryTime by rememberSaveable { mutableStateOf("8:00") }
-    var exitTime by rememberSaveable { mutableStateOf("16:00") }
-    var picking by rememberSaveable { mutableStateOf<ShiftTimeField?>(null) }
-    var days by remember {
-        mutableStateOf(
-            setOf(WeekDay.Monday, WeekDay.Tuesday, WeekDay.Wednesday, WeekDay.Thursday, WeekDay.Friday),
-        )
+private fun ManagerRequestRecord.toUiRequest(): ManagerRequest {
+    val status = when (this.status.lowercase(Locale.ROOT)) {
+        "pending" -> ManagerRequestStatus.Pending
+        "approved" -> ManagerRequestStatus.Approved
+        "rejected" -> ManagerRequestStatus.Rejected
+        else -> error("Estado de solicitud desconocido: ${this.status}")
     }
-    val timeError = if (timeToMinutes(exitTime) <= timeToMinutes(entryTime)) {
-        "La hora de salida debe ser posterior a la de entrada."
-    } else {
-        null
+    val type = when (this.type) {
+        "Vacation" -> "Vacaciones"
+        "Sick Leave" -> "Permiso por enfermedad"
+        "Personal Leave" -> "Permiso personal"
+        else -> this.type
     }
-
-    AssignShiftScreen(
-        staffName = staffName,
-        onStaffNameChange = { staffName = it },
-        roleName = roleName,
-        roleOptions = MockData.staffRoles,
-        onRoleSelected = { roleName = it },
-        selectedDays = days,
-        onDayToggle = { day -> days = if (day in days) days - day else days + day },
-        entryTime = entryTime,
-        exitTime = exitTime,
-        areaName = areaName,
-        areaOptions = MockData.areas.map { it.name },
-        onAreaSelected = { areaName = it },
-        coverageWarning = if (areaName != ORIGINAL_AREA) {
-            "Si mueves a María a $areaName, $ORIGINAL_AREA queda con 1 de 2 personas."
-        } else {
-            null
-        },
-        timeError = timeError,
-        onEntryTimeClick = { picking = ShiftTimeField.Entry },
-        onExitTimeClick = { picking = ShiftTimeField.Exit },
-        onBackClick = onBack,
-        onSaveClick = onBack,
+    val requestDate = LocalDate.parse(this.requestDate.substringBefore('T'))
+        .format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.forLanguageTag("es-MX")))
+    return ManagerRequest(
+        id = id,
+        personName = personName,
+        roleLabel = roleLabel,
+        requestType = type,
+        whenLabel = requestDate,
+        reason = notes,
+        status = status,
     )
-
-    picking?.let { field ->
-        val minutes = timeToMinutes(if (field == ShiftTimeField.Entry) entryTime else exitTime)
-        SonrisasTimePickerDialog(
-            title = field.title,
-            initialHour = minutes / MINUTES_PER_HOUR,
-            initialMinute = minutes % MINUTES_PER_HOUR,
-            onDismiss = { picking = null },
-            onConfirm = { hour, minute ->
-                val time = formatTime(hour, minute)
-                if (field == ShiftTimeField.Entry) entryTime = time else exitTime = time
-                picking = null
-            },
-        )
-    }
 }
+
+private fun staffActionArguments() = listOf(
+    navArgument(ManagementRoutes.STAFF_ACTION_ID_ARG) { type = NavType.StringType },
+)

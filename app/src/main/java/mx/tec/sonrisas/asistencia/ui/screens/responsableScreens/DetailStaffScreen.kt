@@ -1,6 +1,7 @@
 package mx.tec.sonrisas.asistencia.ui.screens.responsableScreens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,9 +18,18 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +37,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import mx.tec.sonrisas.asistencia.data.StaffDetails
+import mx.tec.sonrisas.asistencia.data.StaffRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasAvatar
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
@@ -44,31 +59,20 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
 
-private data class StaffProfile(
-    val name: String,
-    val role: String,
-    val room: String,
-    val activeSince: String,
-    val email: String,
-    val shift: String,
-    val center: String,
-)
-
 private data class DetailField(val label: String, val value: String)
 
-private val SampleProfile = StaffProfile(
+private val PreviewProfile = StaffDetails(
     name = "Ana Martínez López",
-    role = "Maestra",
-    room = "Lactantes",
-    activeSince = "12 ene 2026",
+    role = "Empleado",
+    position = "Maestra titular",
+    isActive = true,
     email = "ana.martinez@correo.mx",
-    shift = "Lunes a viernes · 8:00 – 16:00",
-    center = "Arcoíris · Lactantes",
+    daycareName = "Arcoíris",
 )
 
-// cambio de nombre de la funcion, se confunde para la llamada directa de la pantalla en el mainactivity
 @Composable
 fun DetailStaffScreen(
+    staffId: String,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
@@ -76,8 +80,66 @@ fun DetailStaffScreen(
     onDeactivate: () -> Unit = {},
     onCorrectRecord: () -> Unit = {},
 ) {
-    val profile = SampleProfile
+    var profile by remember(staffId) { mutableStateOf<StaffDetails?>(null) }
+    var isLoading by remember(staffId) { mutableStateOf(staffId.isNotBlank()) }
+    var errorMessage by remember(staffId) {
+        mutableStateOf(if (staffId.isBlank()) "Falta el identificador del personal." else null)
+    }
+    var retryKey by rememberSaveable(staffId) { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
+    DisposableEffect(lifecycleOwner, staffId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && staffId.isNotBlank()) retryKey++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(staffId, retryKey) {
+        if (staffId.isBlank()) {
+            isLoading = false
+            errorMessage = "Falta el identificador del personal."
+            return@LaunchedEffect
+        }
+
+        isLoading = true
+        errorMessage = null
+        StaffRepository.getDetails(staffId)
+            .onSuccess { profile = it }
+            .onFailure { errorMessage = it.message ?: "No se pudo cargar el detalle del personal." }
+        isLoading = false
+    }
+
+    DetailStaffContent(
+        profile = profile,
+        isLoading = isLoading,
+        errorMessage = errorMessage,
+        showRetry = staffId.isNotBlank(),
+        onRetry = { retryKey++ },
+        modifier = modifier,
+        onBack = onBack,
+        onEdit = onEdit,
+        onTransfer = onTransfer,
+        onDeactivate = onDeactivate,
+        onCorrectRecord = onCorrectRecord,
+    )
+}
+
+@Composable
+private fun DetailStaffContent(
+    profile: StaffDetails?,
+    isLoading: Boolean,
+    errorMessage: String?,
+    showRetry: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onTransfer: () -> Unit,
+    onDeactivate: () -> Unit,
+    onCorrectRecord: () -> Unit,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -91,65 +153,85 @@ fun DetailStaffScreen(
                 .padding(horizontal = Spacing.xl),
         ) {
             Spacer(Modifier.height(Spacing.md))
-            SonrisasTopBar(title = "Detalle de personal", onBack = onBack) // encabezado componentes
+            SonrisasTopBar(title = "Detalle de personal", onBack = onBack)
 
             Spacer(Modifier.height(Spacing.lg))
-            ProfileCard(profile = profile)
+            when {
+                isLoading -> Box(
+                    modifier = Modifier.fillMaxWidth().padding(Spacing.xxl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+                errorMessage != null -> Column {
+                    Text(
+                        text = errorMessage,
+                        style = SonrisasTextStyle.Body,
+                        color = InkSoft,
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    if (showRetry) {
+                        SonrisasOutlinedButton(text = "Reintentar", onClick = onRetry)
+                    }
+                }
+                profile != null -> {
+                    ProfileCard(profile = profile)
 
-            Spacer(Modifier.height(Spacing.xxl))
-            Text(
-                text = "Datos de su estancia",
-                style = SonrisasTextStyle.Title,
-                color = InkPrimary,
-                modifier = Modifier
-                    .padding(horizontal = Spacing.xs)
-                    .semantics { heading() },
-            )
+                    Spacer(Modifier.height(Spacing.xxl))
+                    Text(
+                        text = "Datos de su estancia",
+                        style = SonrisasTextStyle.Title,
+                        color = InkPrimary,
+                        modifier = Modifier
+                            .padding(horizontal = Spacing.xs)
+                            .semantics { heading() },
+                    )
 
-            Spacer(Modifier.height(Spacing.sm))
-            DetailFieldsCard(
-                fields = listOf(
-                    DetailField("Correo", profile.email),
-                    DetailField("Turno", profile.shift),
-                    DetailField("Estancia", profile.center),
-                ),
-            )
+                    Spacer(Modifier.height(Spacing.sm))
+                    DetailFieldsCard(
+                        fields = listOf(
+                            DetailField("Correo", profile.email),
+                            DetailField("Puesto", profile.position),
+                            DetailField("Rol", profile.role),
+                            DetailField("Estancia", profile.daycareName),
+                            DetailField("Estado", if (profile.isActive) "Activo" else "Inactivo"),
+                        ),
+                    )
 
-            // Las acciones van justo debajo de los datos, como en el mockup, y no
-            // fijas abajo: así se leen como acciones sobre esta persona.
-            Spacer(Modifier.height(Spacing.xxl))
-            SonrisasPrimaryButton(
-                text = "Editar turno",
-                onClick = onEdit,
-                leadingIcon = Icons.Outlined.Edit,
-            )
-            Spacer(Modifier.height(Spacing.md))
-            SonrisasOutlinedButton(
-                text = "Trasladar",
-                onClick = onTransfer,
-                leadingIcon = Icons.Outlined.SwapHoriz,
-            )
-            Spacer(Modifier.height(Spacing.md))
-            SonrisasOutlinedButton(
-                text = "Corregir registro",
-                onClick = onCorrectRecord,
-                leadingIcon = Icons.Outlined.EditNote,
-            )
-            Spacer(Modifier.height(Spacing.md))
-            SonrisasOutlinedButton(
-                text = "Dar de baja",
-                onClick = onDeactivate,
-                leadingIcon = Icons.Outlined.PersonRemove,
-                destructive = true, // para mejoramiento de visualizacion
-            )
-            Spacer(Modifier.height(Spacing.xxl))
+                    Spacer(Modifier.height(Spacing.xxl))
+                    SonrisasPrimaryButton(
+                        text = "Editar turno",
+                        onClick = onEdit,
+                        leadingIcon = Icons.Outlined.Edit,
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    SonrisasOutlinedButton(
+                        text = "Trasladar",
+                        onClick = onTransfer,
+                        leadingIcon = Icons.Outlined.SwapHoriz,
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    SonrisasOutlinedButton(
+                        text = "Corregir registro",
+                        onClick = onCorrectRecord,
+                        leadingIcon = Icons.Outlined.EditNote,
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    SonrisasOutlinedButton(
+                        text = "Dar de baja",
+                        onClick = onDeactivate,
+                        leadingIcon = Icons.Outlined.PersonRemove,
+                        destructive = true,
+                    )
+                    Spacer(Modifier.height(Spacing.xxl))
+                }
+            }
         }
-        // se quita navabar
     }
 }
 
 @Composable
-private fun ProfileCard(profile: StaffProfile) {
+private fun ProfileCard(profile: StaffDetails) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -169,7 +251,7 @@ private fun ProfileCard(profile: StaffProfile) {
                 )
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
-                    text = "${profile.role} · ${profile.room}",
+                    text = profile.position,
                     style = SonrisasTextStyle.Body,
                     color = InkSoft,
                 )
@@ -177,7 +259,7 @@ private fun ProfileCard(profile: StaffProfile) {
         }
         Spacer(Modifier.height(Spacing.lg))
         Text(
-            text = "Personal activo desde el ${profile.activeSince}",
+            text = if (profile.isActive) "Personal activo" else "Personal inactivo",
             style = SonrisasTextStyle.Caption,
             color = InkSoft,
         )
@@ -222,6 +304,18 @@ private fun DetailFieldRow(field: DetailField) {
 @Composable
 private fun DetailStaffScreenPreview() {
     SonrisasAsistenciasTheme {
-        DetailStaffScreen()
+        DetailStaffContent(
+            profile = PreviewProfile,
+            isLoading = false,
+            errorMessage = null,
+            showRetry = false,
+            onRetry = {},
+            modifier = Modifier,
+            onBack = {},
+            onEdit = {},
+            onTransfer = {},
+            onDeactivate = {},
+            onCorrectRecord = {},
+        )
     }
 }

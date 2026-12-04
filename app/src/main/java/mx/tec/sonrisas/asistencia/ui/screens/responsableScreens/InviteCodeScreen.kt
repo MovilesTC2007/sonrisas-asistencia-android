@@ -1,5 +1,10 @@
 package mx.tec.sonrisas.asistencia.ui.screens.responsableScreens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,27 +52,25 @@ import mx.tec.sonrisas.asistencia.ui.theme.StatusYellowTint
 
 // Código de invitación (Generar código de invitación, RF-23 · CU02 paso 1).
 
-private enum class InviteStatus(val label: String, val tint: Color, val ink: Color) {
+enum class InviteStatus(val label: String, val tint: Color, val ink: Color) {
     Pending("Pendiente", StatusYellowTint, StatusYellowInk),
     Used("Usado", StatusGreenTint, StatusGreenInk),
 }
 
-private data class InviteEntry(val name: String, val detail: String, val status: InviteStatus)
+data class InviteEntry(val name: String, val detail: String, val status: InviteStatus)
 
-private val SampleInvites = listOf(
-    InviteEntry("Patricia Gómez Ríos", "Creado hoy", InviteStatus.Pending),
-    InviteEntry("Julia Morales Soto", "Usado el 3 oct", InviteStatus.Used),
-)
-
+// pendingInvites vacio oculta la seccion: el backend todavia no expone la lista de codigos.
 @Composable
 fun InviteCodeScreen(
+    recipientName: String,
+    recipientDetail: String,
+    code: String,
+    validity: String,
     modifier: Modifier = Modifier,
+    pendingInvites: List<InviteEntry> = emptyList(),
     onBack: () -> Unit = {},
-    recipientName: String = "Patricia Gómez Ríos",
-    recipientDetail: String = "Asistente · Maternales",
-    code: String = "SC4K 7R2T",
-    validity: String = "Un solo uso · vence el 16 de noviembre",
 ) {
+    val context = LocalContext.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -104,7 +108,7 @@ fun InviteCodeScreen(
             Spacer(Modifier.height(Spacing.xl))
             SonrisasPrimaryButton(
                 text = "Copiar código",
-                onClick = {},
+                onClick = { copyCode(context, code) },
                 leadingIcon = Icons.Outlined.ContentCopy,
                 size = SonrisasButtonSize.Large,
                 elevated = true,
@@ -112,28 +116,44 @@ fun InviteCodeScreen(
             Spacer(Modifier.height(Spacing.lg))
             SonrisasTintedButton(
                 text = "Compartir",
-                onClick = {},
+                onClick = { shareCode(context, code, validity) },
                 leadingIcon = Icons.Outlined.Share,
                 size = SonrisasButtonSize.Large,
             )
 
-            Spacer(Modifier.height(Spacing.xxl + Spacing.sm))
-            Text(
-                text = "Códigos pendientes",
-                style = SonrisasTextStyle.Title,
-                color = InkPrimary,
-                modifier = Modifier
-                    .padding(horizontal = Spacing.xs)
-                    .semantics { heading() },
-            )
+            if (pendingInvites.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.xxl + Spacing.sm))
+                Text(
+                    text = "Códigos pendientes",
+                    style = SonrisasTextStyle.Title,
+                    color = InkPrimary,
+                    modifier = Modifier
+                        .padding(horizontal = Spacing.xs)
+                        .semantics { heading() },
+                )
 
-            Spacer(Modifier.height(Spacing.md))
-            SonrisasListCard(items = SampleInvites) { invite ->
-                InviteRow(invite = invite)
+                Spacer(Modifier.height(Spacing.md))
+                SonrisasListCard(items = pendingInvites) { invite ->
+                    InviteRow(invite = invite)
+                }
             }
             Spacer(Modifier.height(Spacing.xl))
         }
     }
+}
+
+private fun copyCode(context: Context, code: String) {
+    context.getSystemService(ClipboardManager::class.java)
+        ?.setPrimaryClip(ClipData.newPlainText("Código de invitación", code))
+    Toast.makeText(context, "Código copiado", Toast.LENGTH_SHORT).show()
+}
+
+private fun shareCode(context: Context, code: String, validity: String) {
+    val text = "Tu código para crear tu cuenta en Sonrisas de Cristal · Asistencia: $code ($validity)"
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, "Compartir código"))
 }
 
 @Composable
@@ -171,6 +191,14 @@ private fun InviteRow(invite: InviteEntry) {
 @Composable
 private fun InviteCodeScreenPreview() {
     SonrisasAsistenciasTheme {
-        InviteCodeScreen()
+        InviteCodeScreen(
+            recipientName = "Patricia Gómez Ríos",
+            recipientDetail = "Asistente · Maternales",
+            code = "SC4K7R",
+            validity = "Un solo uso · vence en 3 días",
+            pendingInvites = listOf(
+                InviteEntry("Julia Morales Soto", "Usado el 3 oct", InviteStatus.Used),
+            ),
+        )
     }
 }

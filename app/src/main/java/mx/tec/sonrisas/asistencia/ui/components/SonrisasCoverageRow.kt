@@ -20,7 +20,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 
 // esto es la fila de cobertura, es la que se encontraba copiada entre ManagerHome y en el panel para direccion
-// la idea es solo tenerla directamente en una fila para que pueda ir dentro de la SonrisasListCard
+// Una fila de cobertura, pensada para ir dentro de SonrisasListCard.
 @Composable
 fun SonrisasCoverageRow(
     label: String,
@@ -28,8 +28,10 @@ fun SonrisasCoverageRow(
     requiredCount: Int,
     modifier: Modifier = Modifier,
     unit: String? = null,
+    // Dirección ya recibe el nivel calculado por el backend; si no se pasa, se calcula aquí (Responsable).
+    level: CoverageLevel? = null,
 ) {
-    val level = coverageLevel(presentCount, requiredCount)
+    val level = level ?: coverageLevel(presentCount, requiredCount)
     val count = if (unit != null) "$presentCount/$requiredCount $unit" else "$presentCount/$requiredCount"
 
     Row(

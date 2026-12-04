@@ -58,7 +58,7 @@ fun LoginScreen(
     onForgotPassword: () -> Unit = {},
     onInviteCode: () -> Unit = {},
 ) {
-    // rememberSaveable para rotacion de pantalla
+    // rememberSaveable: los campos sobreviven a la rotacion.
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
@@ -158,7 +158,6 @@ fun LoginScreen(
             onClick = { onLogin(email, password) },
         )
         Spacer(modifier = Modifier.height(Spacing.sm))
-        // el text link nos permite ya no forzar el ancho
         SonrisasTextLink(
             text = "¿Olvidaste tu contraseña?",
             onClick = onForgotPassword,

@@ -32,6 +32,12 @@ complexity:
     thresholdInEnums: 5
     ignoreAnnotated:
       - 'Preview'
+    # Cada endpoint de Retrofit es una declaracion, no logica: no cuenta para el limite.
+    ignoreAnnotatedFunctions:
+      - 'GET'
+      - 'POST'
+      - 'PUT'
+      - 'DELETE'
   NestedScopeFunctions:
     active: true
     threshold: 3

@@ -99,14 +99,15 @@ fun LocationUnderReviewScreen(
             ReviewStatusChip(text = "En revisión")
             Spacer(modifier = Modifier.height(Spacing.xl))
             Text(
-                text = "Ubicación sospechosa. Registro guardado y enviado a revisión de tu responsable.",
+                text = "No pudimos confirmar que estuvieras en la estancia. " +
+                    "Tu registro se guardó y tu responsable lo revisará.",
                 style = SonrisasTypography.bodyLarge,
                 color = InkPrimary,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(Spacing.xl))
             Text(
-                text = "Si usas una app que cambia tu ubicación, desactívala antes de registrar.",
+                text = "Para la próxima, registra con el GPS activo y dentro de la estancia.",
                 style = SonrisasTextStyle.Body,
                 color = InkPrimary,
                 textAlign = TextAlign.Center,

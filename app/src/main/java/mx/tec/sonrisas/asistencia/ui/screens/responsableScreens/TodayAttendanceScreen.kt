@@ -60,6 +60,10 @@ data class TodayAttendanceEntry(
     val area: String,
     val clockInTime: String?,
     val status: AttendanceStatus,
+    // Quien capturo el registro (RF-09). Null = no se muestra.
+    val registeredBy: String? = null,
+    // Entrada fuera del radio de la estancia o sin ubicacion verificable.
+    val locationReview: Boolean = false,
 )
 
 @Composable
@@ -71,6 +75,9 @@ fun TodayAttendanceScreen(
     onFilterSelected: (TodayListFilter) -> Unit,
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
+    isLoading: Boolean = false,
+    hasError: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     val filteredEntries = when (selectedFilter) {
         TodayListFilter.Attendance -> entries.filter { it.status == AttendanceStatus.OnTime }
@@ -93,7 +100,7 @@ fun TodayAttendanceScreen(
         Spacer(Modifier.height(Spacing.md))
 
         Text(
-            text = "$dateLabel · Estancia $facilityName",
+            text = if (facilityName.isBlank()) dateLabel else "$dateLabel · Estancia $facilityName",
             style = SonrisasTextStyle.Title,
             color = InkSoft,
         )
@@ -110,7 +117,28 @@ fun TodayAttendanceScreen(
             onSelected = onFilterSelected,
         )
         Spacer(Modifier.height(Spacing.lg))
-        if (filteredEntries.isEmpty()) {
+        if (hasError) {
+            Text(
+                text = "No se pudo cargar la lista. Revisa tu conexión.",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = Spacing.xl),
+            )
+            androidx.compose.material3.TextButton(onClick = onRetry) { Text("Reintentar") }
+        } else if (isLoading) {
+            Text(
+                text = "Cargando…",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = Spacing.xxl),
+            )
+        } else if (filteredEntries.isEmpty()) {
             Text(
                 text = "No hay personas en esta lista.",
                 style = SonrisasTextStyle.Body,
@@ -173,7 +201,8 @@ private fun TodayAttendanceRow(
     entry: TodayAttendanceEntry,
     modifier: Modifier = Modifier,
 ) {
-    val detail = "${entry.area} · ${entry.clockInTime ?: "Sin registro"}"
+    val detail = "${entry.area} · ${entry.clockInTime ?: "Sin registro"}" +
+        if (entry.locationReview) " · ubicación en revisión" else ""
 
     Row(
         modifier = modifier
@@ -204,6 +233,15 @@ private fun TodayAttendanceRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            entry.registeredBy?.let { who ->
+                Text(
+                    text = "Registrado por $who",
+                    style = SonrisasTextStyle.Caption,
+                    color = InkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(Modifier.width(Spacing.sm))
         StatusChip(status = entry.status)

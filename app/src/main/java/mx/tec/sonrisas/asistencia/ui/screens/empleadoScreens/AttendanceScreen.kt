@@ -20,7 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -52,7 +54,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceLilac
 import mx.tec.sonrisas.asistencia.ui.theme.SurfaceWhite
 
-enum class ShiftStatus { NotClockedIn, OnShift }
+enum class ShiftStatus { NotClockedIn, OnShift, Finished, NoShiftToday }
 
 data class AttendanceRecord(
     val title: String,
@@ -70,8 +72,9 @@ fun AttendanceScreen(
     modifier: Modifier = Modifier,
     isOnline: Boolean = true,
     pendingRecordsCount: Int = 0,
-    isWithinRange: Boolean = true,
-    distanceMeters: Int? = null,
+    // null = aun no registra entrada hoy; true = su entrada quedo en revision por ubicacion.
+    todayLocationReview: Boolean? = null,
+    isBusy: Boolean = false,
     onClockActionClick: () -> Unit = {},
 ) {
     val visibleRecords = recentRecords.take(5)
@@ -97,30 +100,20 @@ fun AttendanceScreen(
         Spacer(Modifier.height(Spacing.xxl))
         ClockActionButton(
             shiftStatus = shiftStatus,
+            isBusy = isBusy,
             onClick = onClockActionClick,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         Spacer(Modifier.height(Spacing.md))
-        if (isWithinRange) {
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = AccentGreen,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = "Estás en la estancia",
-                    style = SonrisasTextStyle.Body.copy(fontWeight = FontWeight.SemiBold),
-                    color = InkSoft,
-                )
-            }
+        if (todayLocationReview == true) {
+            OutOfRangeNote()
         } else {
-            OutOfRangeNote(distanceMeters = distanceMeters)
+            val verified = todayLocationReview == false
+            LocationHint(
+                text = if (verified) "Entrada registrada" else "Tu ubicación solo se usa al registrar",
+                verified = verified,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
         Spacer(Modifier.height(Spacing.xxl))
         Text(
@@ -129,8 +122,16 @@ fun AttendanceScreen(
             color = InkPrimary,
         )
         Spacer(Modifier.height(Spacing.md))
-        SonrisasListCard(items = visibleRecords) { record ->
-            RecordRow(record = record)
+        if (visibleRecords.isEmpty()) {
+            Text(
+                text = "Aún no tienes registros recientes.",
+                style = SonrisasTextStyle.Body,
+                color = InkSoft,
+            )
+        } else {
+            SonrisasListCard(items = visibleRecords) { record ->
+                RecordRow(record = record)
+            }
         }
         Spacer(Modifier.height(Spacing.xxl))
     }
@@ -154,16 +155,29 @@ private fun OfflineBanner(
 }
 
 @Composable
-private fun OutOfRangeNote(
-    distanceMeters: Int?,
-    modifier: Modifier = Modifier,
-) {
-    val distanceText = if (distanceMeters != null) {
-        "Estás a $distanceMeters m de la estancia."
-    } else {
-        "Estás lejos de la estancia."
+private fun LocationHint(text: String, verified: Boolean, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Icon(
+            imageVector = if (verified) Icons.Outlined.CheckCircle else Icons.Outlined.LocationOn,
+            contentDescription = null,
+            tint = if (verified) AccentGreen else InkSoft,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = text,
+            style = SonrisasTextStyle.Body.copy(fontWeight = FontWeight.SemiBold),
+            color = InkSoft,
+        )
     }
+}
 
+// La entrada se guardo, pero fuera del radio o sin ubicacion verificable.
+@Composable
+private fun OutOfRangeNote(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -180,7 +194,7 @@ private fun OutOfRangeNote(
             modifier = Modifier.size(20.dp),
         )
         Text(
-            text = "$distanceText Tu registro se guardará y se notificará a tu responsable.",
+            text = "Tu entrada quedó fuera del rango de la estancia. Tu responsable la revisará.",
             style = SonrisasTextStyle.Body,
             color = InkPrimary,
             modifier = Modifier.weight(1f),
@@ -236,18 +250,25 @@ private fun TodayShiftCard(
 @Composable
 private fun ClockActionButton(
     shiftStatus: ShiftStatus,
+    isBusy: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isClockIn = shiftStatus == ShiftStatus.NotClockedIn
-    val icon = if (isClockIn) Icons.AutoMirrored.Filled.Login else Icons.AutoMirrored.Filled.Logout
-    val text = if (isClockIn) "Registrar entrada" else "Registrar salida"
+    val (icon, label) = when (shiftStatus) {
+        ShiftStatus.NotClockedIn -> Icons.AutoMirrored.Filled.Login to "Registrar entrada"
+        ShiftStatus.OnShift -> Icons.AutoMirrored.Filled.Logout to "Registrar salida"
+        ShiftStatus.Finished -> Icons.Outlined.CheckCircle to "Jornada registrada"
+        ShiftStatus.NoShiftToday -> Icons.Outlined.EventBusy to "Sin turno hoy"
+    }
+    val actionable = shiftStatus == ShiftStatus.NotClockedIn || shiftStatus == ShiftStatus.OnShift
+    val text = if (isBusy) "Registrando…" else label
 
     Surface(
         onClick = onClick,
+        enabled = actionable && !isBusy,
         shape = CircleShape,
-        color = BrandPurple,
-        contentColor = SurfaceWhite,
+        color = if (actionable) BrandPurple else BrandPurpleLight,
+        contentColor = if (actionable) SurfaceWhite else BrandPurple,
         modifier = modifier
             .size(150.dp)
             .shadow(
@@ -386,8 +407,7 @@ private fun OutOfRangePreview() {
             shiftRole = "Maestra · Lactantes",
             shiftStatus = ShiftStatus.NotClockedIn,
             recentRecords = sampleClockInRecords,
-            isWithinRange = false,
-            distanceMeters = 350,
+            todayLocationReview = true,
         )
     }
 }

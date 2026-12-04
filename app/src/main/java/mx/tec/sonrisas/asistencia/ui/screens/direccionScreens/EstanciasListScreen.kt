@@ -48,15 +48,15 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 
 data class EstanciaListItem(
-    val id: Int,
+    val id: String,
     val name: String,
     val city: String,
     val presentCount: Int,
     val requiredCount: Int,
-) {
-    val level: CoverageLevel
-        get() = coverageLevel(presentCount, requiredCount)
-}
+    val level: CoverageLevel = coverageLevel(presentCount, requiredCount),
+    // Solo en el ranking de Reportes: % de asistencia calculado por el backend.
+    val percent: Int? = null,
+)
 
 enum class EstanciaFilter(val label: String) {
     All("Todas"),
@@ -95,7 +95,7 @@ fun EstanciasListScreen(
     selectedFilter: EstanciaFilter,
     onFilterChange: (EstanciaFilter) -> Unit,
     modifier: Modifier = Modifier,
-    onEstanciaClick: (Int) -> Unit = {},
+    onEstanciaClick: (String) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -207,10 +207,10 @@ private fun EstanciaRow(
 }
 
 private val sampleEstancias = listOf(
-    EstanciaListItem(1, "Arcoíris", "Monterrey, N.L.", 17, 18),
-    EstanciaListItem(2, "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
-    EstanciaListItem(3, "Los Girasoles", "Apodaca, N.L.", 14, 18),
-    EstanciaListItem(4, "Luna Nueva", "San Nicolás, N.L.", 8, 15),
+    EstanciaListItem("1", "Arcoíris", "Monterrey, N.L.", 17, 18),
+    EstanciaListItem("2", "Rayito de Sol", "Guadalupe, N.L.", 16, 16),
+    EstanciaListItem("3", "Los Girasoles", "Apodaca, N.L.", 14, 18),
+    EstanciaListItem("4", "Luna Nueva", "San Nicolás, N.L.", 8, 15),
 )
 
 @Preview(name = "Lista de estancias", showBackground = true, widthDp = 360, heightDp = 800)
