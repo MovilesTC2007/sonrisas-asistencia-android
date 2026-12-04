@@ -23,7 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import mx.tec.sonrisas.asistencia.data.ManagerHomeData
-import mx.tec.sonrisas.asistencia.data.StaffRepository
+import mx.tec.sonrisas.asistencia.data.ManagerHomeRepository
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasNoticeBanner
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasPrimaryButton
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
@@ -46,7 +46,7 @@ fun ResponsableHomeScreen(
         dashboard = null
         isLoading = true
         errorMessage = null
-        StaffRepository.getManagerHomeData()
+        ManagerHomeRepository.getManagerHomeData()
             .onSuccess { dashboard = it }
             .onFailure { errorMessage = it.message ?: "No se pudo cargar el inicio." }
         isLoading = false

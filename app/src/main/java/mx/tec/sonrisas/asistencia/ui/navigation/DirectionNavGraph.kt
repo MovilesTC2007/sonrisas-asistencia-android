@@ -18,13 +18,13 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import java.time.LocalDate
 import kotlinx.coroutines.launch
-import mx.tec.sonrisas.asistencia.data.AuthException
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.data.DireccionRepository
 import mx.tec.sonrisas.asistencia.data.ReportFileSaver
 import mx.tec.sonrisas.asistencia.data.SavedReport
 import mx.tec.sonrisas.asistencia.data.local.CachedUser
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
+import mx.tec.sonrisas.asistencia.data.remote.ApiException
 import mx.tec.sonrisas.asistencia.ui.components.LoadStateContent
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasDatePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.rememberLoad
@@ -52,8 +52,6 @@ import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatisticsContent
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.StatsPeriod
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterChanges
 import mx.tec.sonrisas.asistencia.ui.screens.direccionScreens.filterEstancias
-import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.PrivacyPolicyScreen
-import mx.tec.sonrisas.asistencia.ui.screens.generalScreens.samplePrivacySections
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.InviteCodeScreen
 
 // Panel
@@ -309,49 +307,16 @@ private fun ReportsDestination(
 }
 
 // Estadísticas: Hoy, una semana o un mes elegibles. Nunca se navega al futuro.
-@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun StatisticsDestination(onEstanciaClick: (String) -> Unit) {
     val today = remember { businessToday() }
     var period by rememberSaveable { mutableStateOf(StatsPeriod.Today) }
     // Cualquier fecha dentro de la semana o mes elegido ("yyyy-MM-dd").
     var ref by rememberSaveable { mutableStateOf(today.toString()) }
-    val refDate = LocalDate.parse(ref)
+    val window = statsWindow(period, LocalDate.parse(ref), today)
 
-    val monday = refDate.mondayOfWeek()
-    val firstOfMonth = refDate.withDayOfMonth(1)
-    val apiRef = when (period) {
-        StatsPeriod.Today -> null
-        StatsPeriod.Week -> monday.toString()
-        StatsPeriod.Month -> firstOfMonth.toString()
-    }
-    val rangeLabel = when (period) {
-        StatsPeriod.Today -> today.longLabel()
-        StatsPeriod.Week -> weekRangeLabel(monday)
-        StatsPeriod.Month -> firstOfMonth.monthYearLabel()
-    }
-    val chartTitle = when (period) {
-        StatsPeriod.Today -> "Ausentismo por día · ${weekRangeLabel(today.mondayOfWeek())}"
-        StatsPeriod.Week -> "Ausentismo por día · ${weekRangeLabel(monday)}"
-        StatsPeriod.Month -> "Ausentismo por semana · ${firstOfMonth.monthYearLabel()}"
-    }
-    val previous: (() -> Unit)? = when (period) {
-        StatsPeriod.Today -> null
-        StatsPeriod.Week -> {
-            { ref = monday.minusWeeks(1).toString() }
-        }
-        StatsPeriod.Month -> {
-            { ref = firstOfMonth.minusMonths(1).toString() }
-        }
-    }
-    val nextStart = when (period) {
-        StatsPeriod.Today -> null
-        StatsPeriod.Week -> monday.plusWeeks(1)
-        StatsPeriod.Month -> firstOfMonth.plusMonths(1)
-    }
-    val next: (() -> Unit)? = nextStart?.takeIf { !it.isAfter(today) }?.let { start -> { ref = start.toString() } }
-
-    val load = rememberLoad(period to apiRef) { DireccionRepository.statistics(period.apiValue(), apiRef) }
+    val load =
+        rememberLoad(period to window.apiRef) { DireccionRepository.statistics(period.apiValue(), window.apiRef) }
     LoadStateContent(load, embedded = true) { data ->
         StatisticsContent(
             period = period,
@@ -363,17 +328,16 @@ private fun StatisticsDestination(onEstanciaClick: (String) -> Unit) {
             trend = remember(data) { data.chart.map { it.toModel() } },
             ranking = remember(data) { data.ranking.map { it.toListItem() } },
             alerts = remember(data) { data.alerts.map { it.toModel() } },
-            rangeLabel = rangeLabel,
-            chartTitle = chartTitle,
-            onPrevious = previous,
-            onNext = next,
+            rangeLabel = window.rangeLabel,
+            chartTitle = window.chartTitle,
+            onPrevious = window.previousRef?.let { previous -> { ref = previous.toString() } },
+            onNext = window.nextRef?.let { next -> { ref = next.toString() } },
             onEstanciaClick = onEstanciaClick,
         )
     }
 }
 
 // Exportar: el backend arma el PDF/Excel; aquí se eligen los filtros, se descarga y se guarda.
-@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun ExportDestination(initialEstanciaId: String) {
     val context = LocalContext.current
@@ -403,44 +367,22 @@ private fun ExportDestination(initialEstanciaId: String) {
         if (status !is ExportStatus.Downloading) status = ExportStatus.Idle
     }
 
-    val refDate = LocalDate.parse(ref)
-    val monday = refDate.mondayOfWeek()
-    val firstOfMonth = refDate.withDayOfMonth(1)
     val fromDate = LocalDate.parse(customFrom)
     val toDate = LocalDate.parse(customTo)
-    val (rangeFrom, rangeTo) = when (period) {
-        ReportPeriod.Week -> monday to monday.plusDays(6)
-        ReportPeriod.Month -> firstOfMonth to firstOfMonth.plusMonths(1).minusDays(1)
-        ReportPeriod.Custom -> fromDate to toDate
-    }
-    val rangeLabel = if (period == ReportPeriod.Week) weekRangeLabel(monday) else firstOfMonth.monthYearLabel()
-    val nextStart = if (period == ReportPeriod.Week) monday.plusWeeks(1) else firstOfMonth.plusMonths(1)
+    val window = exportWindow(period, LocalDate.parse(ref), fromDate to toDate, today)
 
-    when (picking) {
-        "from" -> SonrisasDatePickerDialog(
-            title = "Desde",
-            initialDate = fromDate,
-            maximumDate = toDate,
-            onConfirm = {
-                customFrom = it.toString()
-                picking = null
-                changed()
-            },
-            onDismiss = { picking = null },
-        )
-        "to" -> SonrisasDatePickerDialog(
-            title = "Hasta",
-            initialDate = toDate,
-            minimumDate = fromDate,
-            maximumDate = today,
-            onConfirm = {
-                customTo = it.toString()
-                picking = null
-                changed()
-            },
-            onDismiss = { picking = null },
-        )
-    }
+    ExportDatePicker(
+        picking = picking,
+        from = fromDate,
+        to = toDate,
+        today = today,
+        onFromChange = { customFrom = it.toString() },
+        onToChange = { customTo = it.toString() },
+        onClose = { changedDate ->
+            picking = null
+            if (changedDate) changed()
+        },
+    )
 
     ExportContent(
         reportType = reportType,
@@ -460,18 +402,16 @@ private fun ExportDestination(initialEstanciaId: String) {
             ref = today.toString()
             changed()
         },
-        rangeLabel = rangeLabel,
+        rangeLabel = window.rangeLabel,
         onPrevious = {
-            ref = (if (period == ReportPeriod.Week) monday.minusWeeks(1) else firstOfMonth.minusMonths(1)).toString()
+            ref = window.previousRef.toString()
             changed()
         },
-        onNext = if (!nextStart.isAfter(today)) {
+        onNext = window.nextRef?.let { next ->
             {
-                ref = nextStart.toString()
+                ref = next.toString()
                 changed()
             }
-        } else {
-            null
         },
         customFromLabel = fromDate.mediumLabel(),
         customToLabel = toDate.mediumLabel(),
@@ -489,8 +429,8 @@ private fun ExportDestination(initialEstanciaId: String) {
                 DireccionRepository.exportReport(
                     type = reportType.apiValue(),
                     format = format.apiValue(),
-                    from = rangeFrom.toString(),
-                    to = rangeTo.toString(),
+                    from = window.from.toString(),
+                    to = window.to.toString(),
                     daycareId = estanciaId.ifEmpty { null },
                 ).mapCatching { ReportFileSaver.save(context, it) }
                     .fold(
@@ -500,7 +440,7 @@ private fun ExportDestination(initialEstanciaId: String) {
                         },
                         onFailure = {
                             status = ExportStatus.Failed(
-                                (it as? AuthException)?.message
+                                (it as? ApiException)?.message
                                     ?: "No se pudo descargar el reporte. Revisa tu conexión.",
                             )
                         },
@@ -510,6 +450,42 @@ private fun ExportDestination(initialEstanciaId: String) {
         onOpenClick = { saved?.let { ReportFileSaver.open(context, it) } },
         onShareClick = { saved?.let { ReportFileSaver.share(context, it) } },
     )
+}
+
+// Calendario de "Desde" / "Hasta" del rango personalizado. picking: "from" | "to" | null.
+@Composable
+private fun ExportDatePicker(
+    picking: String?,
+    from: LocalDate,
+    to: LocalDate,
+    today: LocalDate,
+    onFromChange: (LocalDate) -> Unit,
+    onToChange: (LocalDate) -> Unit,
+    onClose: (changed: Boolean) -> Unit,
+) {
+    when (picking) {
+        "from" -> SonrisasDatePickerDialog(
+            title = "Desde",
+            initialDate = from,
+            maximumDate = to,
+            onConfirm = {
+                onFromChange(it)
+                onClose(true)
+            },
+            onDismiss = { onClose(false) },
+        )
+        "to" -> SonrisasDatePickerDialog(
+            title = "Hasta",
+            initialDate = to,
+            minimumDate = from,
+            maximumDate = today,
+            onConfirm = {
+                onToChange(it)
+                onClose(true)
+            },
+            onDismiss = { onClose(false) },
+        )
+    }
 }
 
 // Historial: el periodo lo filtra el backend; estancia y tipo se filtran sobre lo que llegó.
@@ -555,11 +531,37 @@ private fun HistoryDestination(
 // Nuevo responsable (sin barra inferior): formulario y código de invitación.
 internal fun NavGraphBuilder.nuevoResponsableRoutes(navController: NavHostController) {
     pushComposable(SonrisasRoutes.NEW_RESPONSABLE) { entry ->
+        val scope = rememberCoroutineScope()
+        var daycares by remember { mutableStateOf(emptyList<Pair<String, String>>()) } // id a nombre
+        var isSaving by remember { mutableStateOf(false) }
+        var errorMessage by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(Unit) {
+            DireccionRepository.daycares()
+                .onSuccess { list ->
+                    daycares = list.items.map { it.id to it.name.displayName() }.sortedBy { it.second }
+                }
+                .onFailure { errorMessage = it.message ?: "No se pudieron cargar las estancias" }
+        }
         NewResponsableScreen(
-            estanciaOptions = MockData.estancias.map { it.name },
+            estanciaOptions = daycares.map { it.second },
+            startDate = spanishDate(LocalDate.now()),
+            isSaving = isSaving,
+            errorMessage = errorMessage,
             onBack = { entry.ifResumed { navController.popBackStack() } },
-            onSaveClick = { name, estancia ->
-                entry.ifResumed { navController.navigate(SonrisasRoutes.responsableInvite(name, estancia)) }
+            onSaveClick = onSave@{ name, estancia ->
+                val daycareId = daycares.firstOrNull { it.second == estancia }?.first ?: return@onSave
+                isSaving = true
+                errorMessage = null
+                scope.launch {
+                    DireccionRepository.inviteResponsable(daycareId, name)
+                        .onSuccess { code ->
+                            entry.ifResumed {
+                                navController.navigate(SonrisasRoutes.responsableInvite(name, estancia, code))
+                            }
+                        }
+                        .onFailure { errorMessage = it.message ?: "No se pudo generar el código" }
+                    isSaving = false
+                }
             },
         )
     }
@@ -575,6 +577,10 @@ internal fun NavGraphBuilder.nuevoResponsableRoutes(navController: NavHostContro
                 type = NavType.StringType
                 defaultValue = ""
             },
+            navArgument(SonrisasRoutes.RESPONSABLE_CODE_ARG) {
+                type = NavType.StringType
+                defaultValue = ""
+            },
         ),
     ) { entry ->
         val name = entry.arguments?.getString(SonrisasRoutes.RESPONSABLE_NAME_ARG).orEmpty()
@@ -582,7 +588,8 @@ internal fun NavGraphBuilder.nuevoResponsableRoutes(navController: NavHostContro
         InviteCodeScreen(
             recipientName = name,
             recipientDetail = "Responsable · $estancia",
-            code = MockData.RESPONSABLE_INVITE_CODE,
+            code = entry.arguments?.getString(SonrisasRoutes.RESPONSABLE_CODE_ARG).orEmpty(),
+            validity = "Un solo uso · vence en 3 días",
             onBack = {
                 entry.ifResumed { navController.popBackStack(SonrisasTab.Inicio.route, inclusive = false) }
             },
@@ -615,33 +622,16 @@ internal fun NavGraphBuilder.direccionProfileRoutes(navController: NavHostContro
                         scope = totalEstancias?.let { "Todas las estancias ($it)" } ?: "Todas las estancias",
                     ),
                     onPrivacyNoticeClick = {
-                        entry.ifResumed { navController.navigate(SonrisasRoutes.DIRECCION_PRIVACY) }
+                        entry.ifResumed { navController.navigate(SonrisasRoutes.PRIVACY_NOTICE) }
                     },
                     onLogoutClick = {
                         scope.launch {
                             AuthRepository.logout()
-                            navController.signOut()
+                            navController.goToLogin()
                         }
                     },
                 )
             }
         }
-
-        pushComposable(SonrisasRoutes.DIRECCION_PRIVACY) { entry ->
-            PrivacyPolicyScreen(
-                sections = samplePrivacySections,
-                accepted = true,
-                onAcceptedChange = {},
-                showAcceptance = false,
-                onBackClick = { entry.ifResumed { navController.popBackStack() } },
-            )
-        }
-    }
-}
-
-// para volver a login y cerrar sesion
-private fun NavHostController.signOut() {
-    navigate(SonrisasRoutes.ACCESS_GRAPH) {
-        popUpTo(SonrisasRoutes.MAIN_GRAPH) { inclusive = true }
     }
 }

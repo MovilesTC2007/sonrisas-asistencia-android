@@ -5,13 +5,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// Logica pura (sin dependencias de Android) para el estado "fuera de rango" del
-// issue #30: calcula la distancia entre la posicion del telefono y la estancia y
-// decide si el registro cae dentro del radio permitido.
-//
-// El GPS en si (leer la ubicacion del dispositivo) se obtiene aparte con
-// FusedLocationProviderClient; aqui solo va la comparacion, para poder probarla
-// con pruebas unitarias sin emulador.
+// Distancia entre el telefono y la estancia, y si cae dentro del radio permitido.
+// Sin dependencias de Android para probarla con pruebas unitarias; la lectura del GPS
+// esta en ClockInLocation.
 object DaycareGeofence {
     private const val EARTH_RADIUS_METERS = 6_371_000.0
 

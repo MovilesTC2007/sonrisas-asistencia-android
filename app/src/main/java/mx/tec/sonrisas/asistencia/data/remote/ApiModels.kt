@@ -50,8 +50,7 @@ data class DaycareDashboardRowDto(
 )
 
 // GET /daycares visto por un encargado -> catalogo liviano para elegir destino de traslado
-// (get_transfer_daycares). GET /daycares visto por un director devuelve DaycareSummaryDto
-// (get_all_daycares); mismo endpoint, forma distinta segun el rol de quien llama.
+// (get_transfer_daycares). Visto por un director devuelve otra forma (get_all_daycares).
 data class DaycareOptionDto(
     @SerializedName("daycare_id") val daycareId: String,
     val name: String,
@@ -76,14 +75,17 @@ data class AreaDto(
 
 // Las funciones SQL escalares del backend se devuelven como {"<nombre_funcion>": valor}.
 data class RoleResponseDto(@SerializedName("get_roles_description") val description: String)
+data class RoleDto(
+    @SerializedName("role_id") val roleId: String,
+    val description: String,
+)
 data class PositionResponseDto(@SerializedName("get_position_description") val description: String)
 data class PositionCatalogDto(
     @SerializedName("position_id") val positionId: String,
     val description: String,
 )
 
-// GET /shifts/{id} -> turno completo. getUserShifts() sigue usando el ShiftDto minimal
-// (solo shift_id) definido mas abajo junto con AttendanceRequestDto.
+// GET /shifts/{id} -> turno completo. GET /users/{id}/shifts devuelve ShiftDto (mas abajo).
 data class ShiftDetailDto(
     @SerializedName("user_id") val userId: String,
     @SerializedName("area_id") val areaId: String,
@@ -129,12 +131,18 @@ data class AttendanceDto(
     val notes: String?,
 )
 
+// La baja no va aqui: tiene su propio endpoint (DeactivateRequestDto).
 data class UserProfileUpdateDto(
     val name: String,
     val lastname: String,
     val email: String,
     @SerializedName("position_id") val positionId: String?,
-    @SerializedName("is_active") val isActive: Boolean,
+)
+
+// POST /users/{id}/deactivate
+data class DeactivateRequestDto(
+    @SerializedName("last_day") val lastDay: String,
+    val reason: String,
 )
 
 data class TransferRequestDto(
@@ -177,29 +185,62 @@ data class PersonnelHistoryRequestDto(
 data class InvitationRequestDto(
     @SerializedName("daycare_id") val daycareId: String,
     @SerializedName("role_id") val roleId: String,
-    @SerializedName("position_id") val positionId: String,
+    @SerializedName("position_id") val positionId: String?,
     val name: String,
     val lastname: String,
-    @SerializedName("is_active") val isActive: Boolean,
 )
 
 data class InvitationResponseDto(
     @SerializedName("generate_invitation_code") val code: String,
 )
 
+// POST /invitations/redeem: crea la cuenta con el codigo (RF-19).
+data class RedeemRequestDto(
+    val code: String,
+    val email: String,
+    val password: String,
+    @SerializedName("privacy_accepted") val privacyAccepted: Boolean,
+)
+
 data class ErrorResponseDto(val detail: String?)
 
+// Sin turno, fecha u hora el servidor usa el turno del dia y su propia hora (RF-03).
+// Gson omite los null, asi que no se mandan.
 data class AttendanceRequestDto(
     @SerializedName("user_id") val userId: String,
-    @SerializedName("shift_id") val shiftId: String,
-    @SerializedName("attendance_date") val attendanceDate: String,
+    @SerializedName("shift_id") val shiftId: String?,
+    @SerializedName("attendance_date") val attendanceDate: String?,
     @SerializedName("check_in") val checkIn: String?,
     val status: String?,
     val notes: String?,
     val uuid: String,
+    @SerializedName("location_review") val locationReview: Boolean = false,
 )
 
-data class ShiftDto(@SerializedName("shift_id") val shiftId: String)
+// POST /attendance/checkout
+data class CheckOutRequestDto(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("attendance_date") val attendanceDate: String?,
+    @SerializedName("check_out") val checkOut: String?,
+)
+
+// POST /attendance/incidence: type = absence | delay | incident
+data class IncidenceRequestDto(
+    @SerializedName("user_id") val userId: String,
+    val type: String,
+    @SerializedName("arrival_time") val arrivalTime: String?,
+    val category: String?,
+    val notes: String?,
+)
+
+// workday: 0 = domingo ... 6 = sabado; horas "08:00:00"
+data class ShiftDto(
+    @SerializedName("shift_id") val shiftId: String,
+    val workday: Int,
+    @SerializedName("entry_hour") val entryHour: String,
+    @SerializedName("exit_hour") val exitHour: String,
+    @SerializedName("area_name") val areaName: String?,
+)
 
 // GET /users/{id}/attendance/details
 data class AttendanceDetailDto(
@@ -210,6 +251,7 @@ data class AttendanceDetailDto(
     val status: String?,
     val notes: String?,
     @SerializedName("registered_by_name") val registeredByName: String?,
+    @SerializedName("location_review") val locationReview: Boolean,
 )
 
 // GET /daycares/{id}/attendance/details
@@ -223,22 +265,11 @@ data class DaycareAttendanceDto(
     @SerializedName("check_out") val checkOut: String?,
     val status: String?,
     @SerializedName("registered_by_name") val registeredByName: String?,
+    @SerializedName("location_review") val locationReview: Boolean,
 )
 
-// GET /daycares -> una fila por estancia (get_all_daycares). latitude/longitude
-// pueden venir null si la estancia aun no tiene coordenadas cargadas.
-data class DaycareSummaryDto(
-    @SerializedName("daycare_id") val daycareId: String,
-    val name: String,
-    val address: String,
-    val latitude: Double?,
-    val longitude: Double?,
-    @SerializedName("geofence_radius_meters") val geofenceRadiusMeters: Int,
-    @SerializedName("required_staff") val requiredStaff: Int,
-    @SerializedName("active_personnel") val activePersonnel: Int,
-)
-
-// GET /daycares/{id} -> get_daycare_by_id
+// GET /daycares/{id} -> get_daycare_by_id. latitude/longitude vienen null si la estancia
+// aun no tiene coordenadas cargadas.
 data class DaycareDto(
     @SerializedName("daycare_id") val daycareId: String,
     val name: String,
@@ -251,11 +282,19 @@ data class DaycareDto(
     @SerializedName("geofence_radius_meters") val geofenceRadiusMeters: Int,
 )
 
-// Direccion: reportes y datos de uso
-// NOTA: /daycares (lista) y DaycareSummaryDto ya existian para la pantalla de Estancias
-// (feature/30, endpoints get_all_daycares / get_daycare_by_id). Estos otros vienen de
-// endpoints nuevos para dashboard/reportes (report_daycares, report_daycare_summary) que
-// todavia no estan en la misma rama del backend - ver DireccionDaycareSummaryDto abajo.
+// PUT /daycares/{id}: la responsable ajusta tolerancias (RF-06) y ubicacion de su estancia.
+data class DaycareUpdateDto(
+    val name: String,
+    val address: String,
+    @SerializedName("low_delay") val lowDelay: Int,
+    @SerializedName("medium_delay") val mediumDelay: Int,
+    val absence: Int,
+    val latitude: Double?,
+    val longitude: Double?,
+    @SerializedName("geofence_radius_meters") val geofenceRadiusMeters: Int?,
+)
+
+// Direccion: dashboard y reportes (/reports/*, report_daycare_summary).
 data class CoverageItemDto(
     val id: String,
     val name: String,
@@ -319,8 +358,6 @@ data class DaycarePersonDto(
 )
 
 // GET /daycares/{id}/summary -> report_daycare_summary (dashboard de Direccion).
-// Distinto de DaycareSummaryDto (GET /daycares/{id}, pantalla de Estancias de feature/30):
-// mismo recurso, dos endpoints de backend separados con formas distintas.
 data class DireccionDaycareSummaryDto(
     val id: String,
     val name: String,
@@ -366,7 +403,7 @@ data class UserSummaryDto(
 
 data class HistoryItemDto(
     val id: String,
-    val kind: String, // "addition" | "removal"
+    val kind: String, // addition | removal | transfer | correction | incident | update
     val description: String,
     val daycare: String?,
     val date: String,

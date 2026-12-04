@@ -50,6 +50,7 @@ fun SonrisasStepper(
     label: String,
     modifier: Modifier = Modifier,
     valueRange: IntRange = 0..99,
+    step: Int = 1,
 ) {
     Row(
         modifier = modifier,
@@ -59,7 +60,7 @@ fun SonrisasStepper(
             icon = Icons.Rounded.Remove,
             description = "Disminuir $label",
             enabled = value > valueRange.first,
-            onClick = { onValueChange((value - 1).coerceIn(valueRange)) },
+            onClick = { onValueChange((value - step).coerceIn(valueRange)) },
         )
         Text(
             text = value.toString(),
@@ -74,7 +75,7 @@ fun SonrisasStepper(
             icon = Icons.Rounded.Add,
             description = "Aumentar $label",
             enabled = value < valueRange.last,
-            onClick = { onValueChange((value + 1).coerceIn(valueRange)) },
+            onClick = { onValueChange((value + step).coerceIn(valueRange)) },
         )
     }
 }

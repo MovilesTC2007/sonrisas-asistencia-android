@@ -12,6 +12,7 @@ data class AttendanceDetail(
     val status: AttendanceApiStatus?,
     val notes: String?,
     val registeredByName: String,
+    val locationReview: Boolean = false,
 )
 
 data class DaycareAttendanceEntry(
@@ -23,4 +24,13 @@ data class DaycareAttendanceEntry(
     val checkIn: LocalTime?,
     val status: AttendanceApiStatus?,
     val registeredByName: String,
+    val locationReview: Boolean = false,
+)
+
+// Turno de la semana en curso. workday: 0 = domingo ... 6 = sabado (como el backend).
+data class WeekShift(
+    val workday: Int,
+    val entry: LocalTime,
+    val exit: LocalTime,
+    val areaName: String?,
 )

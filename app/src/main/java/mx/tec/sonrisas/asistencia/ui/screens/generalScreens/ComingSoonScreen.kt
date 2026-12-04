@@ -28,9 +28,7 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 
-// pantalla por lo menos provisional
-// faltan algunas pantallas por agregar en el navbar entonces le delegamos esta en sonrisas app mientras tanto
-// IA SLOP EN SU MAYORIA ESTO SE VA A BORRAR
+// Aviso de "Próximamente" para una pestaña que todavía no tiene pantalla.
 @Composable
 fun ComingSoonScreen(
     title: String,

@@ -70,5 +70,6 @@ private fun DaycareAttendanceEntry.toTodayEntry(): TodayAttendanceEntry {
         clockInTime = checkIn?.let { "%d:%02d".format(it.hour, it.minute) },
         status = uiStatus,
         registeredBy = registeredByName.ifBlank { null },
+        locationReview = locationReview,
     )
 }

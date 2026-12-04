@@ -62,6 +62,8 @@ data class TodayAttendanceEntry(
     val status: AttendanceStatus,
     // Quien capturo el registro (RF-09). Null = no se muestra.
     val registeredBy: String? = null,
+    // Entrada fuera del radio de la estancia o sin ubicacion verificable.
+    val locationReview: Boolean = false,
 )
 
 @Composable
@@ -199,7 +201,8 @@ private fun TodayAttendanceRow(
     entry: TodayAttendanceEntry,
     modifier: Modifier = Modifier,
 ) {
-    val detail = "${entry.area} · ${entry.clockInTime ?: "Sin registro"}"
+    val detail = "${entry.area} · ${entry.clockInTime ?: "Sin registro"}" +
+        if (entry.locationReview) " · ubicación en revisión" else ""
 
     Row(
         modifier = modifier

@@ -21,12 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.ReportProblem
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -65,13 +63,11 @@ const val ALL_ESTANCIAS = "Todas las estancias"
 const val ALL_KINDS = "Todos los tipos"
 
 enum class ChangeKind(val label: String, val icon: ImageVector) {
-    Correction("Correcciones", Icons.Outlined.Edit),
-    Delay("Retardos", Icons.Outlined.Schedule),
-    GroupEntry("Entradas", Icons.Outlined.Group),
-    Removal("Bajas", Icons.Outlined.PersonRemove),
     Addition("Altas", Icons.Outlined.PersonAdd),
-    Location("Ubicación", Icons.Outlined.MyLocation),
-    Access("Accesos de Dirección", Icons.Outlined.VpnKey),
+    Removal("Bajas", Icons.Outlined.PersonRemove),
+    Transfer("Traslados", Icons.Outlined.SwapHoriz),
+    Correction("Correcciones", Icons.Outlined.Edit),
+    Incident("Incidencias", Icons.Outlined.ReportProblem),
 }
 
 // El periodo lo filtra el backend (?period=); aquí solo se elige.
@@ -308,10 +304,10 @@ private val sampleEvents = listOf(
     ),
     ChangeEvent(
         id = "3",
-        kind = ChangeKind.Access,
-        description = "Patricia Gómez inició sesión",
-        estancia = null,
-        time = "hoy 7:30",
+        kind = ChangeKind.Transfer,
+        description = "Traslado de Ana Torres",
+        estancia = "Los Girasoles",
+        time = "Hoy",
         actor = "Patricia Gómez",
     ),
 )
@@ -347,7 +343,7 @@ private fun ChangeHistoryEmptyPreview() {
             onEstanciaChange = {},
             period = HistoryPeriod.Today,
             onPeriodChange = {},
-            kind = ChangeKind.Access,
+            kind = ChangeKind.Incident,
             onKindChange = {},
             onBack = {},
             onEventClick = {},

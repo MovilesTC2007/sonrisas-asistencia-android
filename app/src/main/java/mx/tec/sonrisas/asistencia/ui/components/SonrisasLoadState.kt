@@ -19,8 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import mx.tec.sonrisas.asistencia.data.AuthException
 import mx.tec.sonrisas.asistencia.data.LoadState
+import mx.tec.sonrisas.asistencia.data.remote.ApiException
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
 import mx.tec.sonrisas.asistencia.ui.theme.InkPrimary
@@ -43,7 +43,7 @@ fun <T> rememberLoad(key: Any? = null, load: suspend () -> Result<T>): LoadContr
             onSuccess = { state = LoadState.Success(it) },
             onFailure = {
                 if (state !is LoadState.Success) {
-                    state = LoadState.Error((it as? AuthException)?.message ?: "No se pudo conectar con el servidor")
+                    state = LoadState.Error((it as? ApiException)?.message ?: "No se pudo conectar con el servidor")
                 }
             },
         )

@@ -196,7 +196,8 @@ private fun PrivacyPolicyCard(
     }
 }
 
-val samplePrivacySections = listOf(
+// Texto del aviso de privacidad que se muestra en la app.
+val PrivacyNoticeSections = listOf(
     PrivacySection(
         title = "Quién usa tus datos",
         body = "Fundación Estancias Infantiles Sonrisas de Cristal A.C. es responsable de tus datos personales.",
@@ -204,7 +205,8 @@ val samplePrivacySections = listOf(
     PrivacySection(
         title = "Qué datos usamos",
         body = "Tu nombre, correo, estancia, horario y registros de asistencia." +
-            " Tu ubicación solo al momento de registrar entrada o salida.",
+            " Tu ubicación solo al registrar tu entrada, para confirmar que estás en la estancia;" +
+            " no se guardan tus coordenadas.",
     ),
     PrivacySection(
         title = "Para qué",
@@ -227,7 +229,7 @@ private fun PrivacyPolicyPendingPreview() {
     SonrisasAsistenciasTheme {
         var accepted by remember { mutableStateOf(false) }
         PrivacyPolicyScreen(
-            sections = samplePrivacySections,
+            sections = PrivacyNoticeSections,
             accepted = accepted,
             onAcceptedChange = { accepted = it },
         )
@@ -240,7 +242,7 @@ private fun PrivacyPolicyAcceptedPreview() {
     SonrisasAsistenciasTheme {
         var accepted by remember { mutableStateOf(true) }
         PrivacyPolicyScreen(
-            sections = samplePrivacySections,
+            sections = PrivacyNoticeSections,
             accepted = accepted,
             onAcceptedChange = { accepted = it },
         )

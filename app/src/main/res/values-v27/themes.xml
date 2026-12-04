@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Iconos oscuros en la barra de navegacion: el atributo existe desde API 27. -->
+    <style name="Theme.SonrisasAsistencias" parent="Base.Theme.SonrisasAsistencias">
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

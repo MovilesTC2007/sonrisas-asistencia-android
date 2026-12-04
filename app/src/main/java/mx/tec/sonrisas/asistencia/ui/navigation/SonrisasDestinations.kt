@@ -60,17 +60,23 @@ enum class SonrisasTab(
     Perfil("Perfil", Icons.Outlined.Person, "perfil"),
 }
 
-// estas son para las patallas que no llevan la navbar osea las que son pestañas de una pantalla ya hecha
+// Rutas de pantallas sin barra inferior (las que se abren encima de una pestaña).
 object SonrisasRoutes {
-    // use graph's more happy life
     const val ACCESS_GRAPH = "acceso"
     const val MAIN_GRAPH = "principal"
 
-    // aqui voy a poner la animacion de bienvenida a la aplicacion
+    const val WELCOME = "bienvenida"
     const val LOGIN = "login"
     const val CREATE_ACCOUNT = "crear-cuenta"
+    const val ACCOUNT_READY = "cuenta-lista"
+    const val PRIVACY_NOTICE = "aviso-privacidad"
     const val LOCATION_PERMISSION = "permiso-ubicacion"
-    const val ATTENDANCE_CONFIRMATION = "confirmacion-registro"
+    const val TIME_ARG = "hora"
+    const val STATUS_ARG = "estado"
+    const val PLACE_ARG = "lugar"
+    const val SHIFT_ARG = "turno"
+    const val ATTENDANCE_CONFIRMATION = "confirmacion-registro?hora={hora}&estado={estado}&lugar={lugar}&turno={turno}"
+    const val LOCATION_REVIEW = "ubicacion-revision?hora={hora}"
     const val REGISTER_STAFF = "registrar-personal"
     const val REPORTS_VIEW_ARG = "vista"
     const val REPORTS_ESTANCIA_ARG = "estanciaId"
@@ -93,14 +99,16 @@ object SonrisasRoutes {
     const val PERSON_ID_ARG = "personId"
     const val PERSON_DETAIL = "estancias/persona/{personId}"
     const val DIRECCION_PROFILE = "direccion/perfil"
-    const val DIRECCION_PRIVACY = "direccion/perfil/privacidad"
     const val RESPONSABLE_NAME_ARG = "nombre"
     const val RESPONSABLE_ESTANCIA_ARG = "estancia"
     const val NEW_RESPONSABLE = "direccion/nuevo-responsable"
-    const val RESPONSABLE_INVITE = "direccion/nuevo-responsable/codigo?nombre={nombre}&estancia={estancia}"
+    const val RESPONSABLE_CODE_ARG = "codigo"
+    const val RESPONSABLE_INVITE =
+        "direccion/nuevo-responsable/codigo?nombre={nombre}&estancia={estancia}&codigo={codigo}"
 
-    fun responsableInvite(name: String, estancia: String) =
-        "direccion/nuevo-responsable/codigo?nombre=${Uri.encode(name)}&estancia=${Uri.encode(estancia)}"
+    fun responsableInvite(name: String, estancia: String, code: String) =
+        "direccion/nuevo-responsable/codigo?nombre=${Uri.encode(name)}&estancia=${Uri.encode(estancia)}" +
+            "&codigo=${Uri.encode(code)}"
 
     fun historyList(estanciaId: String? = null) =
         if (estanciaId == null) "historial/lista" else "historial/lista?estanciaId=$estanciaId"

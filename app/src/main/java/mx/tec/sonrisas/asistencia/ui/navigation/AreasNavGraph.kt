@@ -12,8 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
+import mx.tec.sonrisas.asistencia.data.AreaRepository
 import mx.tec.sonrisas.asistencia.data.DaycareAreaRecord
-import mx.tec.sonrisas.asistencia.data.StaffRepository
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.AreaMinimunScreen
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.NewAreaScreen
@@ -33,7 +33,7 @@ internal fun AreasDestination(onAddAreaClick: () -> Unit) {
     LaunchedEffect(retryKey) {
         isLoading = true
         errorMessage = null
-        StaffRepository.getDaycareAreas()
+        AreaRepository.getDaycareAreas()
             .onSuccess {
                 areas = it
                 originalAreas = it
@@ -61,7 +61,7 @@ internal fun AreasDestination(onAddAreaClick: () -> Unit) {
                 errorMessage = null
                 for ((edited, original) in areas.zip(originalAreas)) {
                     if (edited == original) continue
-                    val result = StaffRepository.updateArea(edited)
+                    val result = AreaRepository.updateArea(edited)
                     if (result.isFailure) {
                         errorMessage = result.exceptionOrNull()?.message ?: "No se pudieron guardar las áreas."
                         break
@@ -90,7 +90,7 @@ internal fun NavGraphBuilder.areaRoutes(navController: NavHostController) {
         LaunchedEffect(retryKey) {
             isLoading = true
             errorMessage = null
-            StaffRepository.getDaycareAreas()
+            AreaRepository.getDaycareAreas()
                 .onSuccess { existingNames = it.map(DaycareAreaRecord::name) }
                 .onFailure { errorMessage = it.message ?: "No se pudieron cargar las áreas." }
             isLoading = false
@@ -107,7 +107,7 @@ internal fun NavGraphBuilder.areaRoutes(navController: NavHostController) {
                 scope.launch {
                     isSaving = true
                     errorMessage = null
-                    StaffRepository.createArea(name, minimum)
+                    AreaRepository.createArea(name, minimum)
                         .onSuccess {
                             showSaved()
                             entry.ifResumed { navController.popBackStack() }

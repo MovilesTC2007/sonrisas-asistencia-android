@@ -12,7 +12,6 @@ import retrofit2.http.Query
 import retrofit2.http.Streaming
 
 // Endpoints del backend FastAPI. Agregar aqui los que se vayan necesitando.
-@Suppress("TooManyFunctions")
 interface SonrisasApiService {
     @POST("auth/login")
     suspend fun login(@Body body: LoginRequestDto): LoginResponseDto
@@ -24,14 +23,16 @@ interface SonrisasApiService {
         @Header("Authorization") bearerToken: String? = null,
     ): RoleResponseDto
 
+    @GET("roles")
+    suspend fun getRoles(): List<RoleDto>
+
     @GET("positions/{positionId}")
     suspend fun getPosition(@Path("positionId") positionId: String): PositionResponseDto
 
     @GET("positions")
     suspend fun getPositions(): List<PositionCatalogDto>
 
-    // GET /daycares visto por un encargado (catalogo liviano para elegir destino de
-    // traslado); getDaycares() abajo es el mismo endpoint visto por un director.
+    // GET /daycares visto por un encargado: catalogo liviano para elegir destino de traslado.
     @GET("daycares")
     suspend fun getDaycareOptions(): List<DaycareOptionDto>
 
@@ -126,6 +127,29 @@ interface SonrisasApiService {
     @POST("attendance")
     suspend fun createAttendance(@Body body: AttendanceRequestDto): Response<ResponseBody>
 
+    // Response<> por lo mismo: un 400 puede venir de una entrada que aun no se sincroniza.
+    @POST("attendance/checkout")
+    suspend fun checkOut(@Body body: CheckOutRequestDto): Response<ResponseBody>
+
+    @POST("attendance/incidence")
+    suspend fun registerIncidence(@Body body: IncidenceRequestDto): Map<String, String>
+
+    @POST("users/{userId}/deactivate")
+    suspend fun deactivateUser(
+        @Path("userId") userId: String,
+        @Body body: DeactivateRequestDto,
+    ): Map<String, String>
+
+    // Sin token: la persona aun no tiene cuenta.
+    @POST("invitations/redeem")
+    suspend fun redeemInvitation(@Body body: RedeemRequestDto): Map<String, String>
+
+    @PUT("daycares/{id}")
+    suspend fun updateDaycare(
+        @Path("id") daycareId: String,
+        @Body body: DaycareUpdateDto,
+    ): Map<String, String>
+
     @GET("users/{userId}/shifts")
     suspend fun getUserShifts(@Path("userId") userId: String): List<ShiftDto>
 
@@ -142,11 +166,6 @@ interface SonrisasApiService {
         @Query("date") date: String,
     ): List<DaycareAttendanceDto>
 
-    // Estancias (issue #30). El AuthInterceptor ya mete el token, por eso aqui
-    // no se pasa el header a mano.
-    @GET("daycares")
-    suspend fun getDaycares(): List<DaycareSummaryDto>
-
     @GET("daycares/{id}")
     suspend fun getDaycare(@Path("id") daycareId: String): DaycareDto
 
@@ -154,10 +173,7 @@ interface SonrisasApiService {
     @GET("reports/overview")
     suspend fun getOverview(): OverviewDto
 
-    // El dashboard de Direccion necesita cobertura/nivel por estancia (report_daycares);
-    // la pantalla de Estancias (feature/30, arriba) necesita geolocalizacion (get_all_daycares).
-    // Mismo recurso, formas distintas -> el backend expone el resumen de Direccion en
-    // /reports/daycares en vez de pisar GET /daycares.
+    // Cobertura y nivel por estancia para Direccion (report_daycares).
     @GET("reports/daycares")
     suspend fun getDireccionDaycares(): DaycareListDto
 

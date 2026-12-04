@@ -21,7 +21,6 @@ import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 // así que se ve igual que el de "Sin conexión" (fondo durazno, icono naranja).
 // Las pantallas reciben un LocationIssue? y solo lo muestran cuando no es null.
 enum class LocationIssue(val icon: ImageVector, val message: String) {
-    // Los cuatro estados del issue #30 al validar la ubicación contra el API.
     Error(
         icon = Icons.Outlined.ErrorOutline,
         message = "No se pudo obtener la ubicación · Intenta de nuevo",

@@ -14,11 +14,28 @@ interface AttendanceDao {
     @Query("SELECT * FROM attendance WHERE syncState = 'Pending'")
     suspend fun pending(): List<AttendanceEntity>
 
-    // Cuantos registros locales siguen sin confirmarse con el servidor (sin internet).
-    @Query("SELECT COUNT(*) FROM attendance WHERE syncState = 'Pending'")
-    suspend fun pendingCount(): Int
+    @Query(
+        "SELECT COUNT(*) FROM attendance " +
+            "WHERE syncState = 'Pending' AND userId = :userId AND attendanceDate = :date",
+    )
+    suspend fun pendingEntryCount(userId: String, date: String): Int
 
-    // Ultimo turno conocido del usuario, para poder registrar sin internet.
-    @Query("SELECT shiftId FROM attendance WHERE userId = :userId ORDER BY attendanceDate DESC LIMIT 1")
-    suspend fun lastShiftId(userId: String): String?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCheckOut(entity: CheckOutEntity)
+
+    @Query("SELECT * FROM checkout WHERE syncState = 'Pending'")
+    suspend fun pendingCheckOuts(): List<CheckOutEntity>
+
+    @Query(
+        "SELECT COUNT(*) FROM checkout " +
+            "WHERE syncState = 'Pending' AND userId = :userId AND attendanceDate = :date",
+    )
+    suspend fun pendingCheckOutCount(userId: String, date: String): Int
+
+    // Entradas y salidas que siguen sin confirmarse con el servidor (sin internet).
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM attendance WHERE syncState = 'Pending') + " +
+            "(SELECT COUNT(*) FROM checkout WHERE syncState = 'Pending')",
+    )
+    suspend fun pendingCount(): Int
 }

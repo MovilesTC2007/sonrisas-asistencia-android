@@ -189,19 +189,18 @@ private fun ChangeEventDetailPreview() {
     }
 }
 
-@Preview(name = "Detalle · acceso", showBackground = true, widthDp = 360, heightDp = 700)
+@Preview(name = "Detalle · traslado", showBackground = true, widthDp = 360, heightDp = 700)
 @Composable
-private fun ChangeEventAccessPreview() {
+private fun ChangeEventTransferPreview() {
     SonrisasAsistenciasTheme {
         ChangeEventDetailScreen(
             event = ChangeEvent(
                 id = "8",
-                kind = ChangeKind.Access,
-                description = "Patricia Gómez inició sesión",
-                estancia = null,
+                kind = ChangeKind.Transfer,
+                description = "Traslado de Ana Torres",
+                estancia = "Arcoíris",
                 time = "hoy 7:30",
                 actor = "Patricia Gómez",
-                device = "Pixel 7 · Monterrey, N.L.",
             ),
             onBack = {},
         )

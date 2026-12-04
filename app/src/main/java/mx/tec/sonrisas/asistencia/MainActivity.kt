@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import mx.tec.sonrisas.asistencia.data.AuthRepository
+import mx.tec.sonrisas.asistencia.data.local.DeviceFlags
 import mx.tec.sonrisas.asistencia.ui.navigation.SonrisasApp
 import mx.tec.sonrisas.asistencia.ui.navigation.UserRole
 import mx.tec.sonrisas.asistencia.ui.theme.SonrisasAsistenciasTheme
@@ -18,12 +19,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // --------- ROLES --------------
-        //  UserRole.Empleado, UserRole.Responsable, UserRole.Direccion
-        // Sesion ya guardada (TokenStore via AuthRepository) -> saltar login.
-
+        // Con sesion guardada se entra directo al inicio. Sin sesion: Bienvenida si nadie ha
+        // iniciado sesion en este telefono, Login si ya.
         val hasSession = AuthRepository.hasSession()
+        if (hasSession) DeviceFlags.markSignedIn()
         val initialRole = AuthRepository.cachedRole() ?: UserRole.Empleado
+        val startAtWelcome = !hasSession && !DeviceFlags.hasSignedIn()
 
         setContent {
             SonrisasAsistenciasTheme {
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
                 SonrisasApp(
                     role = role,
                     startAtLogin = !hasSession,
+                    startAtWelcome = startAtWelcome,
                     onRoleResolved = { role = it },
                 )
             }

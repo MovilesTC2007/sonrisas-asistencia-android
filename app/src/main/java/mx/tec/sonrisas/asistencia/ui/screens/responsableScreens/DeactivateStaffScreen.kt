@@ -75,11 +75,12 @@ import mx.tec.sonrisas.asistencia.ui.theme.SonrisasTextStyle
 import mx.tec.sonrisas.asistencia.ui.theme.Spacing
 import mx.tec.sonrisas.asistencia.ui.theme.StatusRedTint
 
-// Dar de baja (RF-11 · CU03).
+// Dar de baja (RF-11 · CU03). Los motivos deben coincidir con los que acepta el backend.
 
 private val DeactivationReasons = listOf(
     "Renuncia",
     "Término de contrato",
+    "Despido",
     "Abandono de trabajo",
     "Otro",
 )

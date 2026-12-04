@@ -4,8 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 
-// Da el estado de conexion real del telefono para los banners "sin conexion"
-// de las pantallas de asistencia (antes era un valor fijo en MockData).
+// Estado de conexion del telefono para los banners "sin conexion" de las pantallas de asistencia.
 object NetworkMonitor {
     private lateinit var appContext: Context
 

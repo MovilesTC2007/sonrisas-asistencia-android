@@ -98,7 +98,7 @@ data class EstanciaDetail(
     val people: List<EstanciaPerson>,
 )
 
-// Datos de muestra (previews y MockData). Cuando haya backend se reemplaza por la respuesta real.
+// Datos de muestra para los previews.
 val SampleEstanciaDetail = EstanciaDetail(
     id = "3",
     name = "Los Girasoles",

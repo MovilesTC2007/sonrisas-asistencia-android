@@ -1,5 +1,6 @@
 package mx.tec.sonrisas.asistencia.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,14 +9,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
+import mx.tec.sonrisas.asistencia.data.DaycareRepository
 import mx.tec.sonrisas.asistencia.data.IncidenceCandidateRecord
-import mx.tec.sonrisas.asistencia.data.StaffRepository
+import mx.tec.sonrisas.asistencia.data.ManagerHomeRepository
+import mx.tec.sonrisas.asistencia.data.StaffAttendanceRepository
 import mx.tec.sonrisas.asistencia.ui.components.AttendanceStatus
+import mx.tec.sonrisas.asistencia.ui.components.DelayThresholds
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTimePickerDialog
 import mx.tec.sonrisas.asistencia.ui.components.rememberSonrisasToast
 import mx.tec.sonrisas.asistencia.ui.screens.responsableScreens.IncidenceCandidate
@@ -59,7 +64,7 @@ private fun IncidenceStaffListDestination(onBack: () -> Unit, onPersonClick: (St
     var candidates by remember { mutableStateOf<List<IncidenceCandidate>>(emptyList()) }
 
     LaunchedEffect(Unit) {
-        StaffRepository.getIncidenceCandidates()
+        ManagerHomeRepository.getIncidenceCandidates()
             .onSuccess { records -> candidates = records.map { it.toCandidate() } }
     }
 
@@ -91,7 +96,7 @@ private fun RegisterIncidenceDestination(
     val scope = rememberCoroutineScope()
     val showSaved = rememberSonrisasToast("Incidencia registrada")
     val showLoadError = rememberSonrisasToast("No se pudo cargar a la persona")
-    val showSaveError = rememberSonrisasToast("No se pudo registrar la incidencia")
+    val context = LocalContext.current
     var candidate by remember(userId) { mutableStateOf<IncidenceCandidateRecord?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -100,9 +105,12 @@ private fun RegisterIncidenceDestination(
     var reason by rememberSaveable(userId) { mutableStateOf("") }
     var category by rememberSaveable(userId) { mutableStateOf<String?>(null) }
     var showTimePicker by rememberSaveable(userId) { mutableStateOf(false) }
+    var thresholds by remember { mutableStateOf(DelayThresholds.Default) }
 
     LaunchedEffect(userId) {
-        StaffRepository.getIncidenceCandidates()
+        DaycareRepository.currentUserDaycare()
+            .onSuccess { thresholds = DelayThresholds(it.lowDelay, it.mediumDelay, it.absence) }
+        ManagerHomeRepository.getIncidenceCandidates()
             .onSuccess { records ->
                 val found = records.firstOrNull { it.userId == userId }
                 candidate = found
@@ -132,17 +140,21 @@ private fun RegisterIncidenceDestination(
             if (!isSaving && loadedCandidate != null) {
                 scope.launch {
                     isSaving = true
-                    StaffRepository.registerIncidence(
+                    StaffAttendanceRepository.registerIncidence(
                         userId = userId,
-                        typeLabel = type.label,
-                        category = category,
+                        type = type.apiValue,
+                        arrivalTime = arrival.takeIf { type == IncidenceType.Delay },
+                        category = category.takeIf { type == IncidenceType.Incident },
                         reason = reason.ifBlank { "Sin descripción adicional." },
                     )
                         .onSuccess {
                             showSaved()
                             onBack()
                         }
-                        .onFailure { showSaveError() }
+                        .onFailure { error ->
+                            val message = error.message ?: "No se pudo registrar la incidencia"
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        }
                     isSaving = false
                 }
             }
@@ -151,6 +163,7 @@ private fun RegisterIncidenceDestination(
         incidentCategories = IncidentCategories,
         selectedIncidentCategory = category,
         onIncidentCategorySelected = { category = it },
+        thresholds = thresholds,
     )
 
     if (showTimePicker) {

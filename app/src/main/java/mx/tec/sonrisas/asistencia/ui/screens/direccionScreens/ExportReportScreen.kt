@@ -76,7 +76,6 @@ sealed interface ExportStatus {
 
 // rangeLabel: texto del periodo elegido ("30 nov – 6 dic", "Noviembre 2026").
 // Para Semana/Mes se navega con onPrevious/onNext; para Rango se eligen las dos fechas.
-@Suppress("LongMethod")
 @Composable
 fun ExportContent(
     reportType: ReportType,
@@ -187,48 +186,7 @@ fun ExportContent(
             )
         }
 
-        when (status) {
-            is ExportStatus.Failed -> {
-                Spacer(Modifier.height(Spacing.xl))
-                SonrisasNoticeBanner(
-                    icon = Icons.Outlined.ErrorOutline,
-                    message = status.message,
-                    containerColor = StatusRedTint,
-                    iconTint = AccentRed,
-                )
-            }
-
-            is ExportStatus.Saved -> {
-                Spacer(Modifier.height(Spacing.xl))
-                SonrisasNoticeBanner(
-                    icon = Icons.Outlined.CheckCircle,
-                    message = if (status.inDownloads) {
-                        "Guardado en Descargas: ${status.fileName}"
-                    } else {
-                        "Reporte listo: ${status.fileName}"
-                    },
-                    containerColor = StatusGreenTint,
-                    iconTint = AccentGreen,
-                )
-                Spacer(Modifier.height(Spacing.md))
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SonrisasOutlinedButton(
-                        text = "Abrir",
-                        onClick = onOpenClick,
-                        leadingIcon = Icons.Outlined.OpenInNew,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SonrisasOutlinedButton(
-                        text = "Compartir",
-                        onClick = onShareClick,
-                        leadingIcon = Icons.Outlined.Share,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            else -> Unit
-        }
+        ExportResult(status = status, onOpenClick = onOpenClick, onShareClick = onShareClick)
 
         Spacer(Modifier.height(Spacing.xl))
         SonrisasPrimaryButton(
@@ -242,6 +200,53 @@ fun ExportContent(
             enabled = !downloading,
             elevated = true,
         )
+    }
+}
+
+// Aviso de error, o de reporte guardado con sus botones para abrirlo o compartirlo.
+@Composable
+private fun ExportResult(status: ExportStatus, onOpenClick: () -> Unit, onShareClick: () -> Unit) {
+    when (status) {
+        is ExportStatus.Failed -> {
+            Spacer(Modifier.height(Spacing.xl))
+            SonrisasNoticeBanner(
+                icon = Icons.Outlined.ErrorOutline,
+                message = status.message,
+                containerColor = StatusRedTint,
+                iconTint = AccentRed,
+            )
+        }
+
+        is ExportStatus.Saved -> {
+            Spacer(Modifier.height(Spacing.xl))
+            SonrisasNoticeBanner(
+                icon = Icons.Outlined.CheckCircle,
+                message = if (status.inDownloads) {
+                    "Guardado en Descargas: ${status.fileName}"
+                } else {
+                    "Reporte listo: ${status.fileName}"
+                },
+                containerColor = StatusGreenTint,
+                iconTint = AccentGreen,
+            )
+            Spacer(Modifier.height(Spacing.md))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SonrisasOutlinedButton(
+                    text = "Abrir",
+                    onClick = onOpenClick,
+                    leadingIcon = Icons.Outlined.OpenInNew,
+                    modifier = Modifier.weight(1f),
+                )
+                SonrisasOutlinedButton(
+                    text = "Compartir",
+                    onClick = onShareClick,
+                    leadingIcon = Icons.Outlined.Share,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        else -> Unit
     }
 }
 

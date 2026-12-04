@@ -1,25 +1,22 @@
 package mx.tec.sonrisas.asistencia.data
 
-import com.google.gson.JsonParser
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import mx.tec.sonrisas.asistencia.data.remote.ApiException
 import mx.tec.sonrisas.asistencia.data.remote.DaycareListDto
 import mx.tec.sonrisas.asistencia.data.remote.DireccionDaycareSummaryDto
 import mx.tec.sonrisas.asistencia.data.remote.HistoryDto
 import mx.tec.sonrisas.asistencia.data.remote.HistoryItemDto
+import mx.tec.sonrisas.asistencia.data.remote.InvitationRequestDto
 import mx.tec.sonrisas.asistencia.data.remote.OverviewDto
 import mx.tec.sonrisas.asistencia.data.remote.RetrofitClient
 import mx.tec.sonrisas.asistencia.data.remote.StatisticsDto
 import mx.tec.sonrisas.asistencia.data.remote.UserSummaryDto
-import retrofit2.HttpException
+import mx.tec.sonrisas.asistencia.data.remote.apiRequest
+import mx.tec.sonrisas.asistencia.data.remote.errorDetail
 
 // Archivo de reporte tal como lo entrega el backend.
 data class ExportedReport(val bytes: ByteArray, val fileName: String, val mimeType: String)
 
-// llamada de datos de los endpoints y traduccion de errores
-// implementacion realizada para no trabajar con try cath para el manejo de errores. se reuitliza el authException
-@Suppress("TooManyFunctions")
+// Datos de las pantallas de Direccion: tablero, estancias, estadisticas, historial y exportaciones.
 object DireccionRepository {
     private val api get() = RetrofitClient.api
 
@@ -28,29 +25,43 @@ object DireccionRepository {
     private var lastHistory: List<HistoryItemDto> = emptyList()
 
     private val FILE_NAME = Regex("filename=\"([^\"]+)\"")
+    private const val RESPONSABLE_ROLE = "encargado"
 
-    suspend fun overview(): Result<OverviewDto> = request { api.getOverview() }
+    suspend fun overview(): Result<OverviewDto> = apiRequest { api.getOverview() }
 
-    suspend fun daycares(): Result<DaycareListDto> = request { api.getDireccionDaycares() }
+    suspend fun daycares(): Result<DaycareListDto> = apiRequest { api.getDireccionDaycares() }
 
-    suspend fun daycareSummary(id: String): Result<DireccionDaycareSummaryDto> = request { api.getDaycareSummary(id) }
+    suspend fun daycareSummary(id: String): Result<DireccionDaycareSummaryDto> = apiRequest {
+        api.getDaycareSummary(id)
+    }
 
     // month = "YYYY-MM"; null = mes actual
     suspend fun userSummary(id: String, month: String? = null): Result<UserSummaryDto> =
-        request { api.getUserSummary(id, month) }
+        apiRequest { api.getUserSummary(id, month) }
 
     // period = "today" | "week" | "month"; ref = "yyyy-MM-dd" dentro del periodo (null = hoy)
     suspend fun statistics(period: String, ref: String? = null): Result<StatisticsDto> =
-        request { api.getStatistics(period, ref) }
+        apiRequest { api.getStatistics(period, ref) }
 
     suspend fun history(period: String): Result<HistoryDto> =
-        request { api.getHistory(period) }.onSuccess { lastHistory = it.items }
+        apiRequest { api.getHistory(period) }.onSuccess { lastHistory = it.items }
 
     suspend fun historyItem(id: String): Result<HistoryItemDto> {
         lastHistory.firstOrNull { it.id == id }?.let { return Result.success(it) }
         return history("month").mapCatching { dto ->
-            dto.items.firstOrNull { it.id == id } ?: throw AuthException("No se encontró el cambio")
+            dto.items.firstOrNull { it.id == id } ?: throw ApiException("No se encontró el cambio")
         }
+    }
+
+    // Invitacion para quien sera responsable de una estancia; devuelve el codigo (vigencia 3 dias).
+    suspend fun inviteResponsable(daycareId: String, fullName: String): Result<String> = apiRequest {
+        val parts = fullName.trim().split(Regex("\\s+"), limit = 2)
+        if (parts.size < 2) throw ApiException("Escribe nombre y apellido.")
+        val roleId = api.getRoles().firstOrNull { it.description.equals(RESPONSABLE_ROLE, ignoreCase = true) }
+            ?.roleId ?: throw ApiException("No se encontró el rol de responsable.")
+        val positionId = api.getPositions()
+            .firstOrNull { it.description.equals(RESPONSABLE_ROLE, ignoreCase = true) }?.positionId
+        api.createInvitation(InvitationRequestDto(daycareId, roleId, positionId, parts[0], parts[1])).code
     }
 
     // type = attendance | incidents | turnover | movements | coverage; format = pdf | xlsx
@@ -60,13 +71,11 @@ object DireccionRepository {
         from: String,
         to: String,
         daycareId: String?,
-    ): Result<ExportedReport> = request {
+    ): Result<ExportedReport> = apiRequest {
         val response = api.exportReport(type, format, from, to, daycareId)
         val body = response.body()
         if (!response.isSuccessful || body == null) {
-            throw AuthException(
-                errorDetail(response.errorBody()?.string()) ?: "Error del servidor (${response.code()})",
-            )
+            throw ApiException(response.errorDetail() ?: "Error del servidor (${response.code()})")
         }
         val fileName = response.headers()["Content-Disposition"]
             ?.let { FILE_NAME.find(it)?.groupValues?.get(1) }
@@ -76,38 +85,5 @@ object DireccionRepository {
             fileName = fileName,
             mimeType = body.contentType()?.let { "${it.type}/${it.subtype}" } ?: "application/octet-stream",
         )
-    }
-
-    // CancellationException se relanza en vez de envolverse en Result.failure (runCatching la
-    // atrapa igual que cualquier otra excepcion): si no, al salir de la pantalla (cambiar de
-    // tab, navegar) la cancelacion nunca cancela la llamada de verdad y la conexion de OkHttp
-    // se queda a medias. Suficientes de estas (ej. Inicio -> Reportes -> Estancias -> detalle
-    // -> Estancias) saturan el limite de conexiones por host y la siguiente pantalla se queda
-    // cargando para siempre.
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun <T> request(call: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
-        try {
-            Result.success(call())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: HttpException) {
-            val detail = errorDetail(e.response()?.errorBody()?.string())
-            Result.failure(AuthException(detail ?: "Error del servidor (${e.code()})", cause = e))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    // FastAPI manda "detail" como texto (errores propios) o como lista (validación 422): se aceptan ambos.
-    private fun errorDetail(raw: String?): String? = raw?.let {
-        runCatching {
-            val detail = JsonParser.parseString(it).asJsonObject.get("detail") ?: return@runCatching null
-            when {
-                detail.isJsonPrimitive -> detail.asString
-                detail.isJsonArray && detail.asJsonArray.size() > 0 ->
-                    detail.asJsonArray[0].asJsonObject.get("msg")?.asString
-                else -> null
-            }
-        }.getOrNull()
     }
 }
