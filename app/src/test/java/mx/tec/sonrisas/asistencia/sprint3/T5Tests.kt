@@ -56,18 +56,22 @@ class T5Tests {
         // 1) Carga: rampa gradual hasta `users` usuarios virtuales (/users/me + /daycares, 1 s de pausa)
         val lat = ConcurrentLinkedQueue<Long>()
         val codes = ConcurrentHashMap<Int, AtomicInteger>()
+        val byRoute = ConcurrentHashMap<String, AtomicInteger>()
         val stop = System.nanoTime() + (ramp + hold) * 1_000_000_000L
         val pool = Executors.newFixedThreadPool(users)
         for (i in 0 until users) {
             pool.execute {
                 Thread.sleep(ramp * 1000L * i / users)
-                val tok = sessions[i % sessions.size].token
+                val sess = sessions[i % sessions.size]
+                // Solo rutas que el rol SI puede usar: un 403 es autorizacion funcionando, no falta de capacidad
+                val paths = mapOf("me" to "/users/me", "mis-asistencias" to "/users/${sess.id}/attendance")
                 while (System.nanoTime() < stop) {
-                    for (path in listOf("/users/me", "/daycares")) {
+                    for ((label, path) in paths) {
                         val t0 = System.nanoTime()
-                        val r = Http.call("GET", path, tok, retry429 = false)
+                        val r = Http.call("GET", path, sess.token, retry429 = false)
                         lat += (System.nanoTime() - t0) / 1_000_000
                         codes.computeIfAbsent(r.code) { AtomicInteger() }.incrementAndGet()
+                        byRoute.computeIfAbsent("$label ${r.code}") { AtomicInteger() }.incrementAndGet()
                     }
                     Thread.sleep(1000)
                 }
@@ -81,8 +85,8 @@ class T5Tests {
         val failRate = if (total == 0) 1.0 else (total - ok).toDouble() / total
         val sorted = lat.sorted()
         val p95 = if (sorted.isEmpty()) Long.MAX_VALUE else sorted[(sorted.size * 0.95).toInt().coerceAtMost(sorted.size - 1)]
-        chk("$users usuarios concurrentes: $total peticiones", total > 0, "codigos=$codes")
-        chk("tasa de error < 1%", failRate < 0.01, "%.2f%% fallidas".format(failRate * 100))
+        chk("$users usuarios concurrentes: $total peticiones", total > 0, "codigos=$codes por ruta=$byRoute")
+        chk("tasa de error < 1%", failRate < 0.01, "%.2f%% fallidas; por ruta=$byRoute".format(failRate * 100))
         chk("p95 de latencia < 2000 ms", p95 < 2000, "p95=$p95 ms")
         chk("sin conexiones caidas (codigo 0)", (codes[0]?.get() ?: 0) == 0, "${codes[0]?.get() ?: 0}")
 
@@ -118,19 +122,22 @@ class T5Tests {
         chk("canal de notificaciones en la API", null, if (notif.isEmpty()) "NO existe (sin push/FCM): el aviso en tiempo real no esta implementado" else "$notif")
 
         val emp = Fx.user("cp32", true)
+        val baseline = Http.call("GET", "/users/${emp.id}/requests", Fx.diego.token).items().size
         val t0 = System.nanoTime()
         val r = Http.call("POST", "/requests", emp.token, mapOf("user_id" to emp.id, "type" to "Personal Leave", "notes" to "CP-32 latencia $RUN"))
         if (!expect("empleado envia la solicitud", r, 201)) return@cp
         var seenMs: Long? = null
+        var last = ""
         while ((System.nanoTime() - t0) / 1_000_000 < 10_000) {
             val v = Http.call("GET", "/users/${emp.id}/requests", Fx.diego.token, retry429 = false)
-            if (v.items().any { it.toString().contains("CP-32 latencia $RUN") }) {
+            last = "HTTP ${v.code} ${v.text.take(120)}"
+            if (v.items().size > baseline) {
                 seenMs = (System.nanoTime() - t0) / 1_000_000
                 break
             }
             Thread.sleep(250)
         }
-        chk("solicitud visible para el responsable en <= 10 s (consulta, no push)", seenMs != null, "latencia=${seenMs ?: ">10000"} ms")
+        chk("solicitud visible para el responsable en <= 10 s (consulta, no push)", seenMs != null, "latencia=${seenMs ?: ">10000"} ms; ultima respuesta: $last")
     }
 
     // ---------------------------------------------------------------- CP-33 / RNFI-01
@@ -164,8 +171,25 @@ class T5Tests {
             false
         }
         if (restarted) {
-            val deadline = System.currentTimeMillis() + 90_000
-            while (System.currentTimeMillis() < deadline && Http.call("GET", "/health/db", retry429 = false).code != 200) Thread.sleep(2000)
+            fun apiWorks() = Http.call("GET", "/users/me", d.token, retry429 = false).code == 200
+            fun waitApi(ms: Long): Boolean {
+                val end = System.currentTimeMillis() + ms
+                while (System.currentTimeMillis() < end) {
+                    if (apiWorks()) return true
+                    Thread.sleep(2000)
+                }
+                return false
+            }
+            val recovered = waitApi(60_000)
+            chk("la API se recupera sola tras reiniciar la BD", recovered, if (recovered) "ok" else "sigue respondiendo 503 (conexiones viejas, sin reconexion)")
+            if (!recovered) {
+                runCatching {
+                    ProcessBuilder("docker", "compose", "-f", "compose.yml", "-f", "compose.dev.yml", "restart", "api")
+                        .directory(dir).redirectErrorStream(true).start()
+                        .also { it.inputStream.readBytes(); it.waitFor() }
+                }
+                chk("API operativa tras reiniciar su contenedor", waitApi(180_000))
+            }
         }
 
         fun after(label: String, ok: Boolean, extra: String) = chk(label, if (restarted) ok else null, extra)
