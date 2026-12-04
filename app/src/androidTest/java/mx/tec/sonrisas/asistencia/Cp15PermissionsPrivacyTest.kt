@@ -55,6 +55,6 @@ class Cp15PermissionsPrivacyTest {
     }
 
     private companion object {
-        const val CREATE_ACCOUNT_TEXT = "Crear cuenta"
+        const val CREATE_ACCOUNT_TEXT = "Código de invitación"
     }
 }
