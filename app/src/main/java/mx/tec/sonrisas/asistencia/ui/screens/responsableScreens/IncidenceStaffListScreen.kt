@@ -77,7 +77,7 @@ fun IncidenceStaffListScreen(
             modifier = Modifier.padding(horizontal = Spacing.xs),
         )
 
-        CandidateSection("Sin registro hoy", absent, onPersonClick)
+        CandidateSection("Falta o sin registro", absent, onPersonClick)
         CandidateSection("Con retardo", delayed, onPersonClick)
         CandidateSection("Otro personal", others, onPersonClick)
         Spacer(Modifier.height(Spacing.xxl))

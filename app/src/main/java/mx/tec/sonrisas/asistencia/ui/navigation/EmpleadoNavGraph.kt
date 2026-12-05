@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +76,8 @@ internal fun EmpleadoHomeDestination(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sessionUser = rememberSessionUser()
-    val isOnline = NetworkMonitor.isOnline()
+    // Al volver la conexion se envia lo pendiente.
+    val isOnline by NetworkMonitor.online.collectAsState()
     var data by remember { mutableStateOf(EmpleadoHomeData()) }
     var isBusy by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -168,7 +170,7 @@ private suspend fun AttendanceRepository.loadHome(previous: EmpleadoHomeData): E
     return previous.copy(
         shifts = shifts,
         position = previous.position ?: myPositionName(),
-        daycareName = previous.daycareName ?: daycare?.name,
+        daycareName = previous.daycareName ?: daycare?.name?.displayName(),
         mediumDelay = mediumDelay,
         todayRecord = records?.firstOrNull { it.date == today } ?: previous.todayRecord,
         recentRecords = records

@@ -64,8 +64,11 @@ private fun IncidenceStaffListDestination(onBack: () -> Unit, onPersonClick: (St
     var candidates by remember { mutableStateOf<List<IncidenceCandidate>>(emptyList()) }
 
     LaunchedEffect(Unit) {
+        val thresholds = DaycareRepository.currentUserDaycare().getOrNull()
+            ?.let { DelayThresholds(it.lowDelay, it.mediumDelay, it.absence) }
+            ?: DelayThresholds.Default
         ManagerHomeRepository.getIncidenceCandidates()
-            .onSuccess { records -> candidates = records.map { it.toCandidate() } }
+            .onSuccess { records -> candidates = records.map { it.toCandidate(thresholds) } }
     }
 
     IncidenceStaffListScreen(
@@ -75,13 +78,17 @@ private fun IncidenceStaffListDestination(onBack: () -> Unit, onPersonClick: (St
     )
 }
 
-private fun IncidenceCandidateRecord.toCandidate() = IncidenceCandidate(
+// Retardo menor o mayor segun las tolerancias de la estancia (RF-06).
+private fun IncidenceCandidateRecord.toCandidate(thresholds: DelayThresholds) = IncidenceCandidate(
     id = userId,
     name = name,
     detail = detail,
     assignedTime = assignedTime,
     status = when (status?.trim()?.lowercase()) {
-        "late" -> AttendanceStatus.MinorDelay
+        "late" -> {
+            val late = arrivalTime?.let { timeToMinutes(it) - timeToMinutes(assignedTime) } ?: 0
+            if (late >= thresholds.mediumDelay) AttendanceStatus.MajorDelay else AttendanceStatus.MinorDelay
+        }
         "absent", null -> AttendanceStatus.Absent
         else -> AttendanceStatus.OnTime
     },

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -76,7 +75,6 @@ fun ResponsableProfileScreen(
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
-    onChangePasswordClick: () -> Unit = {},
     onDaycareSettingsClick: () -> Unit = {},
     onPrivacyNoticeClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -106,11 +104,6 @@ fun ResponsableProfileScreen(
                     ProfileInfoRow("Personal a cargo", "${profile.staffCount} personas"),
                 )
                 val actions = listOf(
-                    ResponsableProfileAction(
-                        Icons.Outlined.Lock,
-                        "Cambiar contraseña",
-                        onClick = onChangePasswordClick,
-                    ),
                     ResponsableProfileAction(
                         Icons.Outlined.Tune,
                         "Tolerancias y ubicación de la estancia",

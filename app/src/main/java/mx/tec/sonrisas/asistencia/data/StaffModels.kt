@@ -32,6 +32,9 @@ data class StaffDetails(
 
 data class StaffAreaOption(val id: String, val name: String)
 
+// Dias con entrada registrada en cada estancia donde ha estado la persona (RF-22).
+data class DaycareWorkedDays(val daycareName: String, val days: Int)
+
 data class StaffDaycareOption(
     val id: String,
     val name: String,

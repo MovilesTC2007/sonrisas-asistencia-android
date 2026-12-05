@@ -28,8 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
@@ -127,7 +132,17 @@ private fun DayChip(
                 role = Role.Checkbox,
                 onValueChange = { onToggle() },
             )
-            .semantics { contentDescription = day.fullName },
+            // Lector de pantalla: dia completo y si esta elegido.
+            .clearAndSetSemantics {
+                contentDescription = day.fullName
+                stateDescription = if (selected) "Seleccionado" else "No seleccionado"
+                role = Role.Checkbox
+                toggleableState = ToggleableState(selected)
+                onClick {
+                    onToggle()
+                    true
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text(

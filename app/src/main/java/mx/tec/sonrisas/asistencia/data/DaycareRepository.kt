@@ -1,5 +1,6 @@
 package mx.tec.sonrisas.asistencia.data
 
+import mx.tec.sonrisas.asistencia.data.local.OfflineCache
 import mx.tec.sonrisas.asistencia.data.local.UserPreferencesRepository
 import mx.tec.sonrisas.asistencia.data.remote.DaycareDto
 import mx.tec.sonrisas.asistencia.data.remote.DaycareUpdateDto
@@ -18,8 +19,13 @@ object DaycareRepository {
     // Coordenadas, radio y tolerancias de la estancia del usuario con sesion.
     suspend fun currentUserDaycare(): Result<DaycareDto> = apiRequest {
         val daycareId = UserPreferencesRepository.currentUser()?.daycareId ?: api.getCurrentUser().daycareId
-        api.getDaycare(daycareId).also { ownDaycare = it }
-    }.recoverCatching { error -> ownDaycare ?: throw error }
+        api.getDaycare(daycareId).also { remember(it) }
+    }.recoverCatching { error -> ownDaycare ?: OfflineCache.daycare()?.also { ownDaycare = it } ?: throw error }
+
+    private suspend fun remember(daycare: DaycareDto) {
+        ownDaycare = daycare
+        OfflineCache.save(OfflineCache.Entry.Daycare, daycare)
+    }
 
     // Tolerancias de retardo (RF-06) y ubicacion de la estancia. Solo la responsable de esa
     // estancia puede cambiarlas (lo valida el backend).
@@ -37,6 +43,6 @@ object DaycareRepository {
                 geofenceRadiusMeters = daycare.geofenceRadiusMeters,
             ),
         )
-        ownDaycare = daycare
+        remember(daycare)
     }
 }

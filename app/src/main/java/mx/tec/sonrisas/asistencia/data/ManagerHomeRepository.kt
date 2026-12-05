@@ -7,6 +7,7 @@ import mx.tec.sonrisas.asistencia.data.remote.DaycareDashboardRowDto
 import mx.tec.sonrisas.asistencia.data.remote.RetrofitClient
 import mx.tec.sonrisas.asistencia.data.remote.apiCall
 import mx.tec.sonrisas.asistencia.data.remote.apiRequest
+import mx.tec.sonrisas.asistencia.ui.navigation.displayName
 
 // Inicio y perfil de la Responsable, y el personal con turno hoy para registrar incidencias.
 object ManagerHomeRepository {
@@ -17,7 +18,7 @@ object ManagerHomeRepository {
         ManagerProfileData(
             fullName = "${user.name} ${user.lastname}".trim(),
             email = user.email,
-            daycareName = apiCall { api.getDaycare(user.daycareId) }.name,
+            daycareName = apiCall { api.getDaycare(user.daycareId) }.name.displayName(),
             staffCount = StaffRepository.getDirectory().getOrThrow().size,
         )
     }
@@ -36,16 +37,17 @@ object ManagerHomeRepository {
         }
         val now = LocalTime.now(MonterreyZone)
         val scheduled = rows.filter { !it.userId.isNullOrBlank() }
-        val present = scheduled.filter { !it.checkIn.isNullOrBlank() }.distinctBy { it.userId }
+        // Igual que Direccion: una entrada marcada como Falta no cuenta como presente.
+        val present = scheduled.filter { it.isPresent() }.distinctBy { it.userId }
         val coverage = coverageByArea(rows)
 
         ManagerHomeData(
             managerName = managerName,
-            daycareName = daycare.name,
+            daycareName = daycare.name.displayName(),
             presentCount = present.size,
             delayedCount = present.count { it.attendanceStatus.equals("Late", ignoreCase = true) },
             absentCount = scheduled
-                .filter { it.checkIn.isNullOrBlank() && (it.isMarkedAbsent() || it.shiftStarted(now)) }
+                .filter { !it.isPresent() && (it.isMarkedAbsent() || it.shiftStarted(now)) }
                 .distinctBy { it.userId }
                 .size,
             coverage = coverage,
@@ -79,7 +81,7 @@ object ManagerHomeRepository {
                     areaId = area.areaId,
                     areaName = area.areaName,
                     presentCount = areaRows
-                        .filter { !it.userId.isNullOrBlank() && !it.checkIn.isNullOrBlank() }
+                        .filter { !it.userId.isNullOrBlank() && it.isPresent() }
                         .distinctBy { it.userId }
                         .size,
                     requiredCount = area.minimumActiveStaff,
@@ -94,10 +96,12 @@ object ManagerHomeRepository {
         now: LocalTime,
     ): ManagerHomeStaffingAlert? {
         val area = coverage.firstOrNull { it.requiredCount > 0 && it.presentCount < it.requiredCount } ?: return null
+        // Solo se nombra a quien no tiene entrada.
         val missing = rows.firstOrNull { row ->
             row.areaId == area.areaId &&
                 !row.userId.isNullOrBlank() &&
                 row.checkIn.isNullOrBlank() &&
+                !row.isMarkedAbsent() &&
                 row.shiftStarted(now)
         }
         return ManagerHomeStaffingAlert(
@@ -109,6 +113,8 @@ object ManagerHomeRepository {
     }
 
     private fun DaycareDashboardRowDto.isMarkedAbsent() = attendanceStatus.equals("Absent", ignoreCase = true)
+
+    private fun DaycareDashboardRowDto.isPresent() = !checkIn.isNullOrBlank() && !isMarkedAbsent()
 
     private fun DaycareDashboardRowDto.shiftStarted(now: LocalTime) =
         entryHour?.let { !now.isBefore(LocalTime.parse(it)) } == true

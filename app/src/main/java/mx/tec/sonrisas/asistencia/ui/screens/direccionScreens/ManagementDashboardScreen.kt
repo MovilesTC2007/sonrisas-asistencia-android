@@ -47,6 +47,7 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasOutlinedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTintedButton
 import mx.tec.sonrisas.asistencia.ui.components.formatCount
+import mx.tec.sonrisas.asistencia.ui.components.timeGreeting
 import mx.tec.sonrisas.asistencia.ui.theme.AccentGreen
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurple
@@ -192,7 +193,7 @@ private fun DashboardHeader(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Buen día, ${directorName.substringBefore(' ')}",
+                text = "${timeGreeting()}, ${directorName.substringBefore(' ')}",
                 style = SonrisasTextStyle.Display,
                 color = InkPrimary,
                 maxLines = 1,

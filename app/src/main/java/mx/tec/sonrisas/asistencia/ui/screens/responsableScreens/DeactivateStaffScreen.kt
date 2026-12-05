@@ -62,6 +62,7 @@ import mx.tec.sonrisas.asistencia.ui.components.SonrisasRadioButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasStatCard
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTintedButton
 import mx.tec.sonrisas.asistencia.ui.components.SonrisasTopBar
+import mx.tec.sonrisas.asistencia.ui.components.timeGreeting
 import mx.tec.sonrisas.asistencia.ui.theme.AccentRed
 import mx.tec.sonrisas.asistencia.ui.theme.BgCream
 import mx.tec.sonrisas.asistencia.ui.theme.BrandPurpleDeep
@@ -274,7 +275,7 @@ fun ManagerHomeScreen(
             .padding(horizontal = Spacing.xl),
     ) {
         Spacer(Modifier.height(Spacing.md))
-        SonrisasTopBar(title = "Buen día, $managerName")
+        SonrisasTopBar(title = "${timeGreeting()}, $managerName")
         if (daycareName.isNotBlank()) {
             Spacer(Modifier.height(Spacing.xs))
             Text(
