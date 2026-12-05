@@ -270,15 +270,8 @@ La base de datos se crea sola al primer arranque, con tablas, funciones, rol lim
 
 Requisitos: Android Studio reciente, JDK 17 y un emulador o teléfono con Android 8.0 o superior.
 
-1. Clona el repositorio y ábrelo con Android Studio.
-2. Define la dirección del servidor en `local.properties`, que no se sube a Git:
-
-   ```properties
-   backend.debug.url=http://10.0.2.2:8000/
-   backend.release.url=https://tu-tunel-actual.trycloudflare.com/
-   ```
-
-   Si no se define, la versión de depuración apunta a `http://10.0.2.2:8000/`, que es como el emulador llega al servidor que corre en tu computadora.
+1. Clona el repositorio (o descomprime el ZIP) y ábrelo con Android Studio.
+2. Configura `local.properties` (ver la sección siguiente).
 3. Con el servidor en marcha y el emulador abierto, ejecuta:
 
    ```bash
@@ -296,6 +289,34 @@ Comandos útiles:
 ```
 
 La app se instala como APK, sin pasar por Google Play. Por eso conviene instalar solo el archivo entregado por el equipo.
+
+#### Archivo `local.properties`
+
+Este archivo va en la raíz del proyecto, junto a `settings.gradle.kts`. No viene en el repositorio ni en el ZIP porque guarda datos de cada computadora, así que cada quien lo crea. Si no existe, Android Studio lo genera al abrir el proyecto con la ruta del SDK; solo hay que agregarle las direcciones del servidor:
+
+```properties
+# Lo pone Android Studio; es la ruta del SDK en tu computadora
+sdk.dir=C\:\\Users\\<usuario>\\AppData\\Local\\Android\\Sdk
+
+# Servidor para la versión de depuración (Run en Android Studio)
+backend.debug.url=http://10.0.2.2:8000/
+
+# Servidor para la versión release (el APK que se instala en teléfonos)
+backend.release.url=https://<direccion-del-servidor>/
+```
+
+| Clave | Para qué sirve | Si no se define |
+|---|---|---|
+| `sdk.dir` | Ruta del SDK de Android. | Android Studio la escribe solo. |
+| `backend.debug.url` | Servidor al que se conecta la versión de depuración. `10.0.2.2` es como el emulador llega al servidor que corre en tu misma computadora. | Usa `http://10.0.2.2:8000/`, así que funciona con el backend local sin configurar nada. |
+| `backend.release.url` | Servidor al que se conecta el APK release. Debe ser una dirección `https` accesible desde internet (túnel de Cloudflare o Tailscale). | Usa un túnel antiguo que ya no responde: la app release no podrá iniciar sesión. |
+
+Notas:
+
+- Las direcciones deben terminar en `/`.
+- La versión de depuración solo permite HTTP sin cifrar hacia `10.0.2.2`. Para un teléfono físico o cualquier otro servidor se usa `https`.
+- Después de cambiar el archivo hay que volver a compilar (Sync y luego Run, o `./gradlew assembleRelease`). La dirección queda fija dentro del APK.
+- Para probar en un teléfono físico contra el backend local, usa la dirección del túnel en `backend.debug.url`, porque `10.0.2.2` solo existe dentro del emulador.
 
 ## Pruebas y CI
 
