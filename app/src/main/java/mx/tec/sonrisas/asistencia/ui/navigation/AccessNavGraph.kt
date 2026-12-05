@@ -17,8 +17,10 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mx.tec.sonrisas.asistencia.data.AuthRepository
 import mx.tec.sonrisas.asistencia.data.DaycareRepository
 import mx.tec.sonrisas.asistencia.data.local.DeviceFlags
@@ -149,17 +151,22 @@ private fun LoginDestination(onSignedIn: (UserRole) -> Unit, onInviteCode: () ->
             isLoading = true
             errorMessage = null
             scope.launch {
-                AuthRepository.login(email.trim(), password)
-                    .onSuccess {
-                        DeviceFlags.resetFailedLogins()
-                        onSignedIn(it)
-                    }
-                    .onFailure { error ->
-                        val failure = registerLoginFailure(error)
-                        failure.lockedUntil?.let { lockedUntil = it }
-                        errorMessage = failure.message
-                    }
-                isLoading = false
+                val result = AuthRepository.login(email.trim(), password)
+                // navigate() toca el Lifecycle del back stack y exige el hilo principal;
+                // el resultado puede llegar desde el pool de IO, así que se fuerza aquí.
+                withContext(Dispatchers.Main) {
+                    result
+                        .onSuccess {
+                            DeviceFlags.resetFailedLogins()
+                            onSignedIn(it)
+                        }
+                        .onFailure { error ->
+                            val failure = registerLoginFailure(error)
+                            failure.lockedUntil?.let { lockedUntil = it }
+                            errorMessage = failure.message
+                        }
+                    isLoading = false
+                }
             }
         },
         onForgotPassword = {
