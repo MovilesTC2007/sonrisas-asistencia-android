@@ -32,7 +32,7 @@ private const val WRONG_PASSWORD = "incorrecta123"
 // El backend acepta 5 solicitudes de login por minuto; este temporizador espacia
 // las llamadas de todas las pruebas para no disparar su propio 429.
 private object LoginPacer {
-    private const val MIN_GAP_MILLIS =15_000L
+    private const val MIN_GAP_MILLIS = 15_000L
     private var lastCallAt = 0L
 
     @Synchronized
